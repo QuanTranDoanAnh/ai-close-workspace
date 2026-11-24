@@ -1,6 +1,6 @@
 ---
 id: F-01
-branch: feature/YYYYMMDD_NN_project-skeleton
+branch: feature/20261125_06_project-skeleton
 parallel-safe: yes
 ---
 
@@ -114,4 +114,14 @@ Expected noise that is not a failure: `ts-jest` may print warning TS151002 about
 
 ## Tests written
 
-<Filled in by test-author.>
+Run: `npx jest test`. Result on 2026-11-25, before task 3: 3 suites failed, 3 tests failed, 2 passed. The server starts in each suite (model from 0 files, `sqlite { url: ':memory:' }`). The failures are `404 - Not Found` on the service roots because the services do not exist yet. No compile or configuration error. `tsc --noEmit -p .`, ESLint and Prettier pass on `test/`.
+
+| File | Test | Criterion | Current result |
+|---|---|---|---|
+| `test/workspace-service.test.ts` | `WorkspaceService › serves the index page (F-01 AC-5)` | AC-5 | passes: the server root answers 200 even with no services |
+| `test/workspace-service.test.ts` | `WorkspaceService › serves the service root (F-01 AC-5)` | AC-5, TEST-04 | fails: `404 - Not Found` on `/odata/v4/workspace` |
+| `test/workspace-service.test.ts` | `WorkspaceService › runs on in-memory SQLite (F-01 AC-5)` | AC-5, TEST-04 | passes: the default development profile already gives `sqlite` with `:memory:` |
+| `test/governance-service.test.ts` | `GovernanceService › serves the service root (F-01 AC-5)` | AC-5 | fails: `404 - Not Found` on `/odata/v4/governance` |
+| `test/demo-admin-service.test.ts` | `DemoAdminService › serves the service root (F-01 AC-5)` | AC-5 | fails: `404 - Not Found` on `/odata/v4/demo-admin` |
+
+AC-4 and AC-7 are covered by running these files: after task 3, Jest should report 3 passing suites, and `tsc` compiles them through the root `tsconfig.json`. Manual: none.
