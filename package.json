@@ -21,6 +21,8 @@
     "lint:ui5": "node tools/lint/run-ui5lint.mjs",
     "lint:types": "node tools/lint/run-tsc.mjs",
     "lint:selftest": "node tools/lint/selftest.mjs",
+    "test": "jest",
+    "watch": "cds-tsx watch",
     "prepare": "node tools/lint/install-hooks.mjs"
   },
   "devDependencies": {
@@ -50,5 +52,22 @@
     "@sap/cds": "^10.2.2",
     "@sap/xssec": "^4.16.0",
     "express": "^5.3.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/test"
+    ],
+    "testMatch": [
+      "**/*.test.ts"
+    ],
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "tsconfig": "<rootDir>/tsconfig.json"
+        }
+      ]
+    }
   }
 }
