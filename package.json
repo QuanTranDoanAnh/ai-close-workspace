@@ -24,6 +24,7 @@
     "prepare": "node tools/lint/install-hooks.mjs"
   },
   "devDependencies": {
+    "@cap-js/cds-test": "^1.0.2",
     "@cap-js/cds-typer": "^0.41.1",
     "@cap-js/cds-types": "^0.20.0",
     "@cap-js/sqlite": "^3.1.3",
