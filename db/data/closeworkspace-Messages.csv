@@ -1,0 +1,7 @@
+ID;run_ID;seqNo;role;text;intent;isQuickDecision;createdAt;modifiedAt
+000000b1-0000-4000-8000-000000000011;000000b0-0000-4000-8000-000000000001;1;USER;Close August for company code 1010 and show me what is blocking;START_CLOSE_RUN;false;2026-09-02T08:30:00Z;2026-09-02T08:30:00Z
+000000b1-0000-4000-8000-000000000012;000000b0-0000-4000-8000-000000000001;2;ASSISTANT;I have planned the August close for company code 1010 in five steps and started the agents.;;false;2026-09-02T08:31:00Z;2026-09-02T08:31:00Z
+000000b1-0000-4000-8000-000000000013;000000b0-0000-4000-8000-000000000001;3;ASSISTANT;The August close for company code 1010 is ready. All plan steps are done.;;false;2026-09-03T16:00:00Z;2026-09-03T16:00:00Z
+000000b1-0000-4000-8000-000000000021;000000b0-0000-4000-8000-000000000002;1;USER;Close September for company code 1010 and show me what is blocking;START_CLOSE_RUN;false;2026-10-01T08:30:00Z;2026-10-01T08:30:00Z
+000000b1-0000-4000-8000-000000000022;000000b0-0000-4000-8000-000000000002;2;ASSISTANT;I have planned the September close for company code 1010 in five steps and started the agents.;;false;2026-10-01T08:31:00Z;2026-10-01T08:31:00Z
+000000b1-0000-4000-8000-000000000023;000000b0-0000-4000-8000-000000000002;3;ASSISTANT;The September close for company code 1010 is ready. All plan steps are done.;;false;2026-10-02T16:00:00Z;2026-10-02T16:00:00Z
