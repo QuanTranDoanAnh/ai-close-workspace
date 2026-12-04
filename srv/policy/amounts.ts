@@ -38,7 +38,7 @@ export function fromCents(cents: number): string {
   return `${sign}${whole}.${fraction}`;
 }
 
-/** Formats cents for texts with fixed en grouping: 2500001 gives '25,000.01'. */
+/** Formats cents for texts with fixed en grouping: 4820000 gives '48,200.00'. */
 export function formatAmount(cents: number): string {
   const { sign, whole, fraction } = parts(cents);
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
