@@ -131,10 +131,10 @@ describe('WorkspaceService projections and seed (F-02)', () => {
     }
   });
 
-  it('seeds the 11 mapping entries with seqNo 1 to 11, part and counterpart (F-02 AC-21)', async () => {
+  it('seeds the 12 mapping entries with seqNo 1 to 12, part and counterpart (F-02 AC-21)', async () => {
     const response = await GET('/odata/v4/workspace/MappingEntries?$orderby=seqNo', alice);
     const rows = valueOf<{ seqNo: number; part: string; counterpart: string }>(response.data);
-    expect(rows.map((row) => row.seqNo)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(rows.map((row) => row.seqNo)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     for (const row of rows) {
       expect(row.part.trim()).toBeTruthy();
       expect(row.counterpart.trim()).toBeTruthy();
@@ -144,7 +144,7 @@ describe('WorkspaceService projections and seed (F-02)', () => {
   it('gives every mapping entry a status text with successor and condition (F-02 AC-21)', async () => {
     const response = await GET('/odata/v4/workspace/MappingEntries?$orderby=seqNo', alice);
     const rows = valueOf<{ statusText: string }>(response.data);
-    expect(rows).toHaveLength(11);
+    expect(rows).toHaveLength(12);
     for (const row of rows) {
       expect(row.statusText).toMatch(/^Successor: .+\. Condition: .+\.$/);
     }

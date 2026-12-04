@@ -1,0 +1,6 @@
+code;value
+AUTO_POST_LIMIT;"25000.00"
+CUSTOMER_RULE;A closing task may not be completed while its predecessor is still open. For example, Confirm inventory valuation waits until Post goods-in-transit adjustments is completed.
+MODE;"SIMULATED"
+SCRIPTED;"true"
+SCENE;"1"

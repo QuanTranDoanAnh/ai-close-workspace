@@ -1,0 +1,13 @@
+ID;seqNo;part;counterpart;statusText
+000000a0-0000-4000-8000-000000000001;1;Conversation pane and conversation handler;Conversations, with the Joule Orchestrator routing intents;Successor: Joule Work. Condition: Phased rollout reaches the customer's tenant and region.
+000000a0-0000-4000-8000-000000000002;2;Workspace pane;A Space assembled around the outcome;Successor: Joule Work. Condition: Phased rollout reaches the customer's tenant and region.
+000000a0-0000-4000-8000-000000000003;3;History pane, runs;Sidebar list of conversations and Spaces;Successor: Joule Work. Condition: Phased rollout reaches the customer's tenant and region.
+000000a0-0000-4000-8000-000000000004;4;Scheduled checks;Jobs;Successor: Joule Work, or business events in an implementation. Condition: Phased rollout reaches the customer's tenant and region.
+000000a0-0000-4000-8000-000000000005;5;Decision cards and quick decisions;Human-in-the-loop checkpoints and Task Center;Successor: Joule Work and the customer's approval workflow. Condition: Feature fit confirmed.
+000000a0-0000-4000-8000-000000000006;6;Orchestrator with plan template;Joule Orchestrator for guided scenarios, agentic mode for multi-step tasks;Successor: SAP standard. Condition: None.
+000000a0-0000-4000-8000-000000000007;7;Closing advisor, accruals, intercompany agents;Financial Closing Assistant and its agents;Successor: SAP standard. Condition: Customer release and licence support them.
+000000a0-0000-4000-8000-000000000008;8;Receivables agent;Accounts Receivable Assistant;Successor: SAP standard. Condition: Customer release and licence support them.
+000000a0-0000-4000-8000-000000000009;9;Customer rule;Custom agent;Successor: Stays custom: exposed through the Agent Gateway with the Agent2Agent protocol, or rebuilt in Joule Studio. Condition: Customer wants the rule kept.
+000000a0-0000-4000-8000-000000000010;10;Policy engine, permission intersection;Agent Gateway policy enforcement, which applies the intersection of user and agent permissions;Successor: SAP standard. Condition: None.
+000000a0-0000-4000-8000-000000000011;11;Agent Governance app (trace and agent register);SAP AI Agent Hub registry, and SAP Signavio Agent Mining for behavioural tracing;Successor: SAP standard. Condition: Feature fit confirmed.
+000000a0-0000-4000-8000-000000000012;12;Simulated data;SAP Business Data Cloud data products, SAP Knowledge Graph and the customer's S/4HANA Cloud system;Successor: Implementation project. Condition: None.
