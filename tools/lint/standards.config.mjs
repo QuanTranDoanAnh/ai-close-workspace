@@ -108,7 +108,7 @@ export default {
   ],
 
   /** Element names that must be typed with an enum type (CDS-10). */
-  enumElements: ['status', 'mode', 'role', 'actorType', 'reasonCode', 'messageIntent', 'scenario'],
+  enumElements: ['status', 'mode', 'role', 'actorType', 'reasonCode', 'intent', 'scenario', 'code'],
 
   /** Services whose entities feed Fiori elements apps and therefore need labels on every element (SRV-06). */
   labelledServices: ['GovernanceService', 'DemoAdminService'],

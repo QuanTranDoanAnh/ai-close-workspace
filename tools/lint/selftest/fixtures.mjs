@@ -81,6 +81,7 @@ using { cuid, managed } from '@sap/cds/common';
 
 type RunStatus      : String enum { PLANNING; RUNNING; WAITING_FOR_DECISION; COMPLETED; }
 type ProposalStatus : String enum { PENDING; APPROVED; REJECTED; }
+type SettingCode    : String enum { AUTO_POST_LIMIT; }
 
 entity Runs : cuid, managed {
   title       : String(120);
@@ -100,7 +101,7 @@ entity Proposals : cuid {
 }
 
 entity Settings {
-  key code        : String(40);
+  key code        : SettingCode;
       description : String(200);
       content     : String(1000);
 }
@@ -334,6 +335,7 @@ entity Proposal_Items : cuid {
 }
 
 entity logs {
+  code : String(10);
   text : String(10);
 }
 `,
