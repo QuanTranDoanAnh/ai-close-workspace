@@ -23,7 +23,8 @@
     "lint:selftest": "node tools/lint/selftest.mjs",
     "test": "jest",
     "watch": "cds-tsx watch",
-    "prepare": "node tools/lint/install-hooks.mjs"
+    "prepare": "node tools/lint/install-hooks.mjs",
+    "bank": "tsx mock-bank/main.ts"
   },
   "devDependencies": {
     "@cap-js/cds-test": "^1.0.2",
@@ -69,6 +70,23 @@
           "tsconfig": "<rootDir>/tsconfig.json"
         }
       ]
+    }
+  },
+  "cds": {
+    "requires": {
+      "bankMock": {
+        "kind": "rest",
+        "credentials": {
+          "url": "http://localhost:4005",
+          "requestTimeout": 5000
+        },
+        "[production]": {
+          "credentials": {
+            "destination": "BANK_MOCK",
+            "requestTimeout": 5000
+          }
+        }
+      }
     }
   }
 }

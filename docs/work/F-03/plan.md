@@ -1,6 +1,6 @@
 ---
 id: F-03
-branch: feature/20261204_04_ports-and-adapters (spec and plan are on feature/20261204_03_f03-spec-and-plan)
+branch: feature/20261204_04_ports-and-adapters
 parallel-safe: no
 ---
 
@@ -324,4 +324,101 @@ Commands that prove the work: `npx jest test/ports test/adapters test/mock-bank`
 
 ## Tests written
 
-<Filled in by test-author.>
+Written 2026-12-04 by test-author (tasks 1 to 4). Run: `npx jest test/ports test/adapters test/mock-bank`. Current result for every test below: **fails**. `test/ports/ports.test.ts` fails with `ENOENT ... srv\ports`; every other suite fails to compile with `TS2307 Cannot find module` for `srv/adapters/index`, `srv/adapters/sim/*.adapter`, `srv/adapters/bank/bank.adapter`, `srv/ports/*.port` or `mock-bank/server` (the TS7006 implicit-any errors in the ledger suites follow from the unresolved port types and disappear with them). Exception: the guard "declares no ModelPort anywhere in srv yet" passes now and must keep passing. `npm run lint:es`, `lint:format` and `lint:files` pass on these files.
+
+New helpers: `test/helpers/http-stand-in.ts` (`startStandIn`, `unusedLocalUrl`, `answerJson`; 127.0.0.1, port 0) and `test/helpers/sim-snapshot.ts` (`simSnapshot`, all rows of the six `sim` tables, for AC-16, AC-20, AC-22).
+
+| File | Test | Criterion | Result |
+|---|---|---|---|
+| test/ports/ports.test.ts | holds exactly the three port files bank, closing-task and ledger | AC-3 | fails |
+| test/ports/ports.test.ts | contains only type declarations and type-only imports | AC-3, SRV-10 | fails |
+| test/ports/ports.test.ts | contains no class, function, variable, enum or method body | AC-3, SRV-10 | fails |
+| test/ports/ports.test.ts | exports ClosingTaskPort with listClosingTasks(companyCode, fiscalPeriod) | AC-3 | fails |
+| test/ports/ports.test.ts | exports LedgerPort with exactly the six read and post operations of the scope table | AC-3 | fails |
+| test/ports/ports.test.ts | exports BankPort with listBankLines(companyCode, since?) | AC-3 | fails |
+| test/ports/ports.test.ts | declares no ModelPort anywhere in srv yet | AC-3 | passes (guard) |
+| test/adapters/index.test.ts | binds the simulated closing task adapter in mode SIMULATED | AC-5 | fails |
+| test/adapters/index.test.ts | binds the simulated ledger adapter in mode SIMULATED | AC-5 | fails |
+| test/adapters/index.test.ts | binds the bank adapter in mode SIMULATED | AC-5 | fails |
+| test/adapters/index.test.ts | exposes every port operation to a caller that names no adapter | AC-5, AD-05 | fails |
+| test/adapters/index.test.ts | fails in mode LIVE with a plain-language error that live mode is not available | AC-6 | fails |
+| test/adapters/index.test.ts | returns no port object under the label LIVE | AC-6 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | lists 42 closing tasks for 1010 in 10/2026 | AC-7 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | numbers the tasks 1 to 42, each sequence once | AC-7 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | flags exactly 5 tasks as open | AC-7 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | gives every task an owner and an owner team | AC-7 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | returns "Confirm inventory valuation" as open task 39 of Inventory Accounting | AC-7 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | names open task 38 "Post goods-in-transit adjustments" of Logistics Accounting as predecessor of task 39 | AC-7 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | returns an empty list for company code 1710 | AC-8 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | returns an empty list for period 11/2026 | AC-8 | fails |
+| test/adapters/sim/closing-task-adapter.test.ts | changes no row of the sim tables while reading | AC-16 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | lists 8 receipts for 1010 in 10/2026 | AC-9 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns every receipt in EUR | AC-9 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns the eight seeded amounts as exact decimal strings | AC-9, R4 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | passes the 48,200.00 receipt of DS08 through unchanged from the seed | AC-9, R4 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns the three months before 10/2026 for DS08 in ascending order with the raw amounts | AC-11, R13 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns no average or other computed figure | AC-11, R13 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns the three uncleared intercompany items of 1010 and 1710 with the seeded values | AC-12, R4 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | computes no difference: every item carries only the open item elements | AC-12 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns both uncleared customer items of DC03, including the one of 09/2026 | AC-13 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns item 9000000931 with reference INV-90031 of period 09/2026 in EUR | AC-13 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns exactly one candidate for DC03 and 6,480.00 | AC-14, R10 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns no item for amount 6,480.00 and the bank reference TRF-77310 | AC-14, R10 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | changes no row of the sim tables while reading | AC-16 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns no receipt created after a timestamp taken after the seed was loaded | AC-10 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns exactly the receipt of 12,400.00 EUR inserted after since | AC-10 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | returns 9 receipts without since after the insert | AC-10 | fails |
+| test/adapters/sim/ledger-adapter.test.ts | fails on a malformed since instead of returning a result | AC-10, R7 (plan: "a malformed since fails") | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | starts from no journal entry for 10/2026 | AC-17 (precondition) | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | returns document number 0100000001 for the first posting of 1010 | AC-17, R4 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | writes exactly two lines under 0100000001 with debits and credits of 25,000.00 each | AC-17, R4 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | keeps accounts, company code, period, date, reference and currency unchanged | AC-17, R4 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | records the agent AGENT_ACCR_01 as poster on both lines | AC-17, R9 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | stores the idempotency key K1 on both lines | AC-17, R6 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | returns the stored number 0100000001 when K1 is posted again | AC-18, R6 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | writes no line when K1 is posted again | AC-18, R6 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | returns 0100000002 for a second entry with key K2 | AC-19 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | returns the same numbers for the same calls after the journal is reset | AC-19 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | rejects an entry whose debits 25,000.00 differ from its credits 24,000.00 | AC-21, R7 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | rejects an entry without lines | AC-21, R7 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | consumes no document number for a rejected entry: the next posting gets 0100000003 | AC-21, R7 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | numbers postings per company code: the first posting of 1710 gets 0100000001 | AC-19 (open question 6, second company code) | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | returns clearing document number 1400000001 for item 9000000931 against TRF-77310 | AC-20, R6 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | returns the stored number 1400000001 when K3 is repeated | AC-20, R6 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | changes no open item when K3 is repeated | AC-20, R6 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | lists only 9000001032 of 2,210.00 for DC03 after the clearing | AC-20 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | writes no journal line for a clearing | AC-20 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | rejects clearing the already cleared item 9000000931 with a new key and names it | AC-22, R7 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | rejects clearing the unknown document number 9999999999 and names it | AC-22, R7 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | consumes no clearing number for a rejected clearing: the next clearing of 1010 gets 1400000002 | AC-22, R7 | fails |
+| test/adapters/sim/ledger-posting-adapter.test.ts | numbers clearings per company code: the first clearing of 1710 gets 1400000001 | AC-20 (open question 6, second company code) | fails |
+| test/mock-bank/server.test.ts | listens on 127.0.0.1 only | AC-27, TEST-04 | fails |
+| test/mock-bank/server.test.ts | answers GET /statement-lines?companyCode=1010 with 200 and JSON | AC-25 | fails |
+| test/mock-bank/server.test.ts | serves the one seeded line of 1010 with amount "6480.00" as a string | AC-25, R4 | fails |
+| test/mock-bank/server.test.ts | names every element of the line as sim.BankLines does | AC-25 | fails |
+| test/mock-bank/server.test.ts | answers companyCode=1710 with 200 and [] | AC-26 | fails |
+| test/mock-bank/server.test.ts | answers a since after the start with 200 and [] | AC-26 | fails |
+| test/mock-bank/server.test.ts | answers a request without companyCode with 400 | AC-26 | fails |
+| test/mock-bank/server.test.ts | answers since=yesterday with 400 | AC-26 | fails |
+| test/mock-bank/server.test.ts | answers POST /statement-lines with 405 and Allow: GET | AC-26 | fails |
+| test/mock-bank/server.test.ts | answers GET /unknown with 404 | AC-26 | fails |
+| test/mock-bank/server.test.ts | serves no SAP or Joule identity, e-mail address or credential | AC-28, R8 | fails |
+| test/mock-bank/server.test.ts | logs no SAP or Joule identity, e-mail address or credential | AC-28, R8 | fails |
+| test/mock-bank/server.test.ts | stops when closed | AC-27, TEST-04 | fails |
+| test/adapters/bank/bank-adapter.test.ts | reads exactly the one seeded line of 1010 with all values unchanged | AC-15, R4 | fails |
+| test/adapters/bank/bank-adapter.test.ts | returns an empty list for company code 1710 | AC-15 | fails |
+| test/adapters/bank/bank-adapter.test.ts | runs the mock bank on 127.0.0.1 and stops it | AC-27, TEST-04 | fails |
+| test/adapters/bank/bank-adapter.test.ts | fails within 5 seconds when nothing listens at the address | AC-23, R7 | fails |
+| test/adapters/bank/bank-adapter.test.ts | writes exactly one log entry through cds.log when nothing listens | AC-23, R7 | fails |
+| test/adapters/bank/bank-adapter.test.ts | gives up after the 5-second timeout when the service never answers | AC-23, R7 | fails |
+| test/adapters/bank/bank-adapter.test.ts | fails on an answer with status 500 | AC-24, R7 | fails |
+| test/adapters/bank/bank-adapter.test.ts | fails on a 200 answer in which one line has no amount, returning no partial data | AC-24, R7 | fails |
+
+Every test name ends with `(F-03 AC-n[, rule])` as listed in the Criterion column.
+
+Notes for the implementer:
+
+- The bank adapter tests set `cds.env.requires.bankMock.credentials.url` before `bindPorts('SIMULATED')`; they need `cds.requires.bankMock.credentials` to exist (task 9) and the adapter to read the URL when it connects, not at module load. The log spy is on `cds.log('bank-adapter').error`; the mock bank log capture spies on the methods of `cds.log('mock-bank')`.
+- The posting tests share one `cds.test` database and run in file order: K1, K1 again, K2, delete `sim.JournalEntries`, K1, K2, two rejected entries, K4 (expects `0100000003`), 1710 (expects `0100000001`); then clearings K3, K3, K3, rejected K5 and K6, K7 on `9000001032` (expects `1400000002`), K8 on 1710 `5100001001` (expects `1400000001`).
+
+Manual or command (not in Jest): AC-1, AC-4, AC-29 and the grep part of AC-27 (task 11); the `npx cds watch` plus `npm run bank` start of AC-28 (task 10); the "`npm run lint:es` passes the SRV-10 boundary rules" part of AC-3 (task 11).

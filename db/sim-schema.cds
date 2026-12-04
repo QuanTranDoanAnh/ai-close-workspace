@@ -38,20 +38,22 @@ entity AccrualHistoryEntries : cuid, managed {
 }
 
 entity OpenItems : cuid, managed {
-  companyCode         : String(4);
-  fiscalPeriod        : String(7);
-  documentNumber      : String(10);
-  postingDate         : Date;
-  dueDate             : Date;
-  accountType         : OpenItemAccountType;
-  businessPartner     : String(10);
-  businessPartnerName : String(80);
-  partnerCompanyCode  : String(4);
-  reference           : String(40);
-  glAccount           : String(10);
-  amount              : Decimal(15, 2);
-  currency            : String(3);
-  isCleared           : Boolean default false;
+  companyCode            : String(4);
+  fiscalPeriod           : String(7);
+  documentNumber         : String(10);
+  postingDate            : Date;
+  dueDate                : Date;
+  accountType            : OpenItemAccountType;
+  businessPartner        : String(10);
+  businessPartnerName    : String(80);
+  partnerCompanyCode     : String(4);
+  reference              : String(40);
+  glAccount              : String(10);
+  amount                 : Decimal(15, 2);
+  currency               : String(3);
+  isCleared              : Boolean default false;
+  clearingDocument       : String(10);
+  clearingIdempotencyKey : String(80);
 }
 
 entity BankLines : cuid, managed {
@@ -75,4 +77,6 @@ entity JournalEntries : cuid, managed {
   credit         : Decimal(15, 2);
   currency       : String(3);
   reference      : String(40);
+  postedBy       : String(40);
+  idempotencyKey : String(80);
 }
