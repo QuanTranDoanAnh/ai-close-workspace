@@ -12,4 +12,9 @@ service WorkspaceService {
   @readonly entity Signals         as projection on closeworkspace.Signals;
   @readonly entity TraceEvents     as projection on closeworkspace.TraceEvents;
   @readonly entity MappingEntries  as projection on closeworkspace.MappingEntries;
+
+  @(requires: 'Controller') action approve(proposalID : UUID) returns Proposals;
+  @(requires: 'Controller') action reject(proposalID : UUID)  returns Proposals;
+  @(requires: 'Controller') action reverse(proposalID : UUID) returns Proposals;
+  @(requires: 'Controller') action reopen(proposalID : UUID)  returns Proposals;
 }

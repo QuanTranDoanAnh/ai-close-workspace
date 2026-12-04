@@ -86,6 +86,31 @@
             "requestTimeout": 5000
           }
         }
+      },
+      "[development]": {
+        "auth": {
+          "kind": "mocked",
+          "users": {
+            "controller": {
+              "password": "",
+              "roles": [
+                "Controller"
+              ],
+              "attr": {
+                "companyCode": [
+                  "1010",
+                  "1710"
+                ]
+              }
+            },
+            "viewer": {
+              "password": "",
+              "roles": [
+                "Viewer"
+              ]
+            }
+          }
+        }
       }
     }
   }

@@ -18,6 +18,7 @@ using {
   closeworkspace.ScheduledCheckStatus,
   closeworkspace.SettingCode,
   closeworkspace.SignalStatus,
+  closeworkspace.TraceAction,
 } from './types';
 
 entity Runs : cuid, managed {
@@ -92,18 +93,21 @@ entity Proposals : cuid, managed {
   idempotencyKey   : String(80);
   decidedBy        : String(60);
   decidedAt        : Timestamp;
+  postingDate      : Date;
+  reference        : String(40);
   lines            : Composition of many ProposalLines on lines.proposal = $self;
   sources          : Composition of many EvidenceItems on sources.proposal = $self;
 }
 
 entity ProposalLines : cuid, managed {
-  proposal    : Association to Proposals;
-  companyCode : String(4);
-  glAccount   : String(10);
-  accountText : String(60);
-  debit       : Decimal(15, 2);
-  credit      : Decimal(15, 2);
-  currency    : String(3);
+  proposal           : Association to Proposals;
+  companyCode        : String(4);
+  glAccount          : String(10);
+  accountText        : String(60);
+  debit              : Decimal(15, 2);
+  credit             : Decimal(15, 2);
+  currency           : String(3);
+  partnerCompanyCode : String(4);
 }
 
 entity EvidenceItems : cuid, managed {
@@ -141,13 +145,14 @@ entity Signals : cuid, managed {
 }
 
 entity TraceEvents : cuid, managed {
-  run        : Association to Runs;
-  occurredAt : Timestamp;
-  actor      : String(60);
-  actorType  : ActorType;
-  actionName : String(40);
-  text       : String(300);
-  reference  : String(40);
+  run             : Association to Runs;
+  occurredAt      : Timestamp;
+  actor           : String(60);
+  actorType       : ActorType;
+  actionName      : TraceAction;
+  text            : String(300);
+  reference       : String(40);
+  sourceReference : String(40);
 }
 
 entity Agents {
