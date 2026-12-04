@@ -61,7 +61,7 @@ All 13 business entities are `: cuid, managed`. `Agents` and `Settings` have a n
 | `Handoffs` | `run : Assoc Runs`, `fromAgent : Assoc Agents`, `toAgent : Assoc Agents`, `subject : String(200)`, `reference : String(40)`, `status : HandoffStatus` |
 | `ScheduledChecks` | `run : Assoc Runs`, `step : Assoc PlanSteps`, `intervalMinutes : Integer`, `status : ScheduledCheckStatus`, `lastCheckedAt : Timestamp`, `nextDueAt : Timestamp`, `lastResult : String(200)` (`createdBy` from `managed`) |
 | `Signals` | `run : Assoc Runs`, `sourceCheck : Assoc ScheduledChecks`, `text : String(300)`, `reference : String(40)`, `status : SignalStatus`, `occurredAt : Timestamp` |
-| `TraceEvents` | `run : Assoc Runs`, `occurredAt : Timestamp`, `actor : String(60)`, `actorType : ActorType`, `action : String(40)`, `text : String(300)`, `reference : String(40)` |
+| `TraceEvents` | `run : Assoc Runs`, `occurredAt : Timestamp`, `actor : String(60)`, `actorType : ActorType`, `actionName : String(40)` (architecture 8 `action` renamed: SQLite keyword, `@sap/cds/no-db-keywords`; user, 2026-12-04), `text : String(300)`, `reference : String(40)` |
 | `Agents` | `key code : AgentCode`, `purpose : String(200)`, `owner : String(60)`, `tools : String(500)`, `autonomyRule : String(200)`, `technicalUser : String(40)`, `allowedActions : String(200)`, `companyCodes : String(100)` |
 | `ModelUsageStats` | `run : Assoc Runs`, `consumer : ModelUsageConsumer`, `calls : Integer default 0`, `inputTokens : Integer default 0`, `outputTokens : Integer default 0` |
 | `MappingEntries` | `seqNo : Integer`, `part : String(80)`, `counterpart : String(120)`, `statusText : String(200)` |
