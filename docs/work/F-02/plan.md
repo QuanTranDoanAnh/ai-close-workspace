@@ -1,6 +1,6 @@
 ---
 id: F-02
-branch: opened by /implement-intent, feature/<date>_<NN>_domain-model (spec and plan are on feature/20261204_01_f02-spec-and-plan)
+branch: feature/20261204_02_domain-model (spec and plan are on feature/20261204_01_f02-spec-and-plan)
 parallel-safe: no
 ---
 
@@ -220,4 +220,126 @@ Commands that prove the work: `npx jest test/db`, `npm test`, `npm run lint`, `n
 
 ## Tests written
 
-<Filled in by test-author.>
+Written by test-author on 2026-12-04 for tasks 2, 3 and 4. Run: `npx jest test/db test/workspace-service.test.ts test/governance-service.test.ts test/demo-admin-service.test.ts`. Result before implementation: 108 F-02 tests fail, the 5 F-01 tests pass. Every failure names a missing model part: `Entity closeworkspace.<X> is not defined in the model`, `no such table: sim_<X>` or `closeworkspace_<X>`, `404 - Invalid resource path "<Service>.<X>"` (a failing `beforeAll` of the service describe blocks), `ENOENT` for `db/schema.cds` and `db/_i18n/i18n.properties`, or an empty `db/data/`. No failure comes from syntax, types or imports; `npm run lint:es`, `lint:format`, `lint:types` and `lint:files` pass on the test files.
+
+Helpers: `test/helpers/model.ts` (cds.load of db and srv, CSN access), `test/helpers/seed.ts` (database reads, amounts in integer cents, CSV parsing), `test/helpers/odata.ts` (entity sets of `$metadata`, collection values, HTTP status of a rejected request).
+
+Interpretations made while writing:
+
+- AC-9 read-only: the test first reads the entity set (200), then expects the POST status to be 4xx and not 404, so that a missing entity set cannot pass it.
+- AC-22 header: "equal to the element names" is checked as: every column is a non-association element of the served model (generated foreign keys such as `run_ID` included), every key element is a column, no duplicate column. Not every element must be a column (for example `createdBy`).
+- AC-22 file names: at least 12 CSV files in `db/data/`, each `<closeworkspace|sim>-<Entity>.csv`.
+- AC-17: "no second open item" is checked over all uncleared open items with the bank line's business partner and amount, and that single item must be a 1010 `CUSTOMER` item without partner company code.
+
+Manual (not automated): AC-22 "no real person or company name" (a person reads the name columns of every seed file and confirms demo names such as "M. Controller", "Demo Supplier 01"); AC-22 "SAP" and "Joule" describe SAP's offering, never the prototype's identity (a person reads the 11 mapping rows). AC-1, AC-23 and AC-24 are commands (task 10).
+
+| File | Test | Criterion | Result now |
+|---|---|---|---|
+| `test/db/schema.test.ts` | defines exactly the 15 domain entities in namespace closeworkspace (F-02 AC-3) | AC-3 | fail: expect(received).toEqual(expected) // deep equality |
+| `test/db/schema.test.ts` | has Agents, ModelUsageStats and Settings instead of AgentRegistry, ModelUsage and Config (F-02 AC-3) | AC-3 | fail: expect(received).toEqual(expected) // deep equality |
+| `test/db/schema.test.ts` | names the renamed elements intent, isQuickDecision, isAnomaly, code and value (F-02 AC-5) | AC-5 | fail: Entity closeworkspace.Messages is not defined in the model |
+| `test/db/schema.test.ts` | has no element messageIntent, quickDecision, anomaly, configKey or configValue on any entity (F-02 AC-5) | AC-5 | fail: Entity closeworkspace.Runs is not defined in the model |
+| `test/db/schema.test.ts` | keys Agents by code, not by agent (F-02 AC-5) | AC-5 | fail: Entity closeworkspace.Agents is not defined in the model |
+| `test/db/schema.test.ts` | types status of Runs with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Runs is not defined in the model |
+| `test/db/schema.test.ts` | types mode of Runs with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Runs is not defined in the model |
+| `test/db/schema.test.ts` | types scenario of Runs with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Runs is not defined in the model |
+| `test/db/schema.test.ts` | types role of Messages with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Messages is not defined in the model |
+| `test/db/schema.test.ts` | types intent of Messages with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Messages is not defined in the model |
+| `test/db/schema.test.ts` | types status of PlanSteps with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.PlanSteps is not defined in the model |
+| `test/db/schema.test.ts` | types status of AgentActions with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.AgentActions is not defined in the model |
+| `test/db/schema.test.ts` | types status of Proposals with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Proposals is not defined in the model |
+| `test/db/schema.test.ts` | types reasonCode of Proposals with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Proposals is not defined in the model |
+| `test/db/schema.test.ts` | types status of Handoffs with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Handoffs is not defined in the model |
+| `test/db/schema.test.ts` | types status of ScheduledChecks with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.ScheduledChecks is not defined in the model |
+| `test/db/schema.test.ts` | types status of Signals with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Signals is not defined in the model |
+| `test/db/schema.test.ts` | types actorType of TraceEvents with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.TraceEvents is not defined in the model |
+| `test/db/schema.test.ts` | types code of Settings with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Settings is not defined in the model |
+| `test/db/schema.test.ts` | types code of Agents with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Agents is not defined in the model |
+| `test/db/schema.test.ts` | types consumer of ModelUsageStats with an enum from db/types.cds with exactly the listed values (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.ModelUsageStats is not defined in the model |
+| `test/db/schema.test.ts` | types every status, mode, role, intent, reasonCode, actorType, scenario and code element with an enum type (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Runs is not defined in the model |
+| `test/db/schema.test.ts` | refers to agents from PlanSteps.agent by a to-one association to Agents (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.PlanSteps is not defined in the model |
+| `test/db/schema.test.ts` | refers to agents from AgentActions.agent by a to-one association to Agents (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.AgentActions is not defined in the model |
+| `test/db/schema.test.ts` | refers to agents from Proposals.agent by a to-one association to Agents (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Proposals is not defined in the model |
+| `test/db/schema.test.ts` | refers to agents from Handoffs.fromAgent by a to-one association to Agents (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Handoffs is not defined in the model |
+| `test/db/schema.test.ts` | refers to agents from Handoffs.toAgent by a to-one association to Agents (F-02 AC-6) | AC-6 | fail: Entity closeworkspace.Handoffs is not defined in the model |
+| `test/db/schema.test.ts` | gives every decimal element of both namespaces precision 15 and scale 2 (F-02 AC-7) | AC-7 | fail: expect(received).toBeGreaterThanOrEqual(expected) |
+| `test/db/schema.test.ts` | types the amount closeworkspace.Proposals.amount as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity closeworkspace.Proposals is not defined in the model |
+| `test/db/schema.test.ts` | types the amount closeworkspace.Proposals.effectOnResult as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity closeworkspace.Proposals is not defined in the model |
+| `test/db/schema.test.ts` | types the amount closeworkspace.Proposals.referenceAverage as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity closeworkspace.Proposals is not defined in the model |
+| `test/db/schema.test.ts` | types the amount closeworkspace.ProposalLines.debit as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity closeworkspace.ProposalLines is not defined in the model |
+| `test/db/schema.test.ts` | types the amount closeworkspace.ProposalLines.credit as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity closeworkspace.ProposalLines is not defined in the model |
+| `test/db/schema.test.ts` | types the amount sim.Receipts.amount as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity sim.Receipts is not defined in the model |
+| `test/db/schema.test.ts` | types the amount sim.AccrualHistoryEntries.amount as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity sim.AccrualHistoryEntries is not defined in the model |
+| `test/db/schema.test.ts` | types the amount sim.OpenItems.amount as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity sim.OpenItems is not defined in the model |
+| `test/db/schema.test.ts` | types the amount sim.BankLines.amount as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity sim.BankLines is not defined in the model |
+| `test/db/schema.test.ts` | types the amount sim.JournalEntries.debit as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity sim.JournalEntries is not defined in the model |
+| `test/db/schema.test.ts` | types the amount sim.JournalEntries.credit as Decimal(15, 2) (F-02 AC-7) | AC-7 | fail: Entity sim.JournalEntries is not defined in the model |
+| `test/db/schema.test.ts` | gives Proposals idempotencyKey, documentNumber, reasonCode and reasonText (F-02 AC-7, R5, R6) | AC-7, R5, R6 | fail: Entity closeworkspace.Proposals is not defined in the model |
+| `test/db/schema.test.ts` | gives Runs the permission snapshot authSnapshot (F-02 AC-7, R9) | AC-7, R9 | fail: Entity closeworkspace.Runs is not defined in the model |
+| `test/db/schema.test.ts` | links Signals.sourceCheck by a to-one association to ScheduledChecks (F-02 AC-7) | AC-7 | fail: Entity closeworkspace.Signals is not defined in the model |
+| `test/db/labels.test.ts` | labels every non-technical element of the 15 domain entities with an i18n reference (F-02 AC-8) | AC-8 | fail: Entity closeworkspace.Runs is not defined in the model |
+| `test/db/labels.test.ts` | defines every label key in the model text file with a text-type comment above it (F-02 AC-8) | AC-8 | fail: ENOENT: no such file or directory, open 'D:\programming-new\fpt-ai-fin |
+| `test/db/labels.test.ts` | keeps @title out of db/schema.cds, db/sim-schema.cds and the service models (F-02 AC-8) | AC-8 | fail: ENOENT: no such file or directory, open 'D:\programming-new\fpt-ai-fin |
+| `test/db/sim-schema.test.ts` | defines exactly the six entities of namespace sim (F-02 AC-4) | AC-4 | fail: expect(received).toEqual(expected) // deep equality |
+| `test/db/sim-schema.test.ts` | exposes no sim entity in any service (F-02 AC-4) | AC-4 | fail: expect(received).toHaveLength(expected) |
+| `test/db/seed-data.test.ts` | seeds 42 closing tasks for company code 1010 in 10/2026 (F-02 AC-12) | AC-12 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | leaves exactly 5 of the 42 tasks open (F-02 AC-12) | AC-12 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | gives every task an owner, an owner team and a sequence number (F-02 AC-12) | AC-12 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | points every predecessor to an existing task (F-02 AC-12) | AC-12 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | contains no dependency cycle (F-02 AC-12) | AC-12 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | keeps Confirm inventory valuation open behind its open predecessor of another team (F-02 AC-13) | AC-13 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | seeds 8 goods-received-not-invoiced items in EUR for 1010 in 10/2026 (F-02 AC-14) | AC-14 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | puts 7 receipts at or below the limit and one at 48,200.00 (F-02 AC-14, R1) | AC-14, R1 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | puts exactly one receipt at the limit of 25,000.00 (F-02 AC-14, R1) | AC-14, R1 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no receipt of 12,400.00 before the scene 5 injection (F-02 AC-14) | AC-14 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | gives the supplier of 48,200.00 three months 07 to 09/2026 averaging exactly 16,100.00 (F-02 AC-15, R13) | AC-15, R13 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | puts 48,200.00 above twice the three-month average of 32,200.00 (F-02 AC-15, R13) | AC-15, R13 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | keeps each of the other seven receipts at most twice its supplier average (F-02 AC-15, R13) | AC-15, R13 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | stores no average in the accrual history (F-02 AC-15, R13) | AC-15, R13 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | leaves exactly one unmatched intercompany item: a 1010 receivable of 3,150.00 (F-02 AC-16, R2) | AC-16, R2 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no other intercompany difference (F-02 AC-16, R2) | AC-16, R2 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | seeds exactly one incoming payment (F-02 AC-17, R10) | AC-17, R10 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | matches no open item on amount and reference, so it cannot be auto-matched (F-02 AC-17, R10) | AC-17, R10 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has exactly one open customer invoice in 1010 with its business partner and amount (F-02 AC-17, R10) | AC-17, R10 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no journal entry for 10/2026 (F-02 AC-18) | AC-18 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no run for 10/2026 (F-02 AC-18) | AC-18 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no Proposals row for a run of 10/2026 (F-02 AC-18) | AC-18 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no Handoffs row for a run of 10/2026 (F-02 AC-18) | AC-18 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no ScheduledChecks row for a run of 10/2026 (F-02 AC-18) | AC-18 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no Signals row for a run of 10/2026 (F-02 AC-18) | AC-18 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | has no ModelUsageStats row for a run of 10/2026 (F-02 AC-18) | AC-18 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | yields 8 accrual candidates, 1 intercompany correction and 1 clearing (F-02 AC-19) | AC-19 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | puts 8 of the 10 candidates within the automatic rules and holds 2 (F-02 AC-19, R1, R2, R10) | AC-19, R1, R2, R10 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | reaches 11 postings and clearings, 9 without a decision, with the 12,400.00 receipt of scene 5 (F-02 AC-19) | AC-19 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | names every seed file <namespace>-<Entity>.csv (F-02 AC-22) | AC-22 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | heads every seed file with element names of its entity, keys included (F-02 AC-22) | AC-22 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | contains no e-mail address, password or client secret (F-02 AC-22, R8) | AC-22, R8 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/db/seed-data.test.ts` | names SAP or Joule only in counterpart and status text of the mapping entries (F-02 AC-22) | AC-22 | fail: thrown: "Exceeded timeout of 5000 ms for a hook. |
+| `test/demo-admin-service.test.ts` | answers GET Settings with 200 (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "DemoAdminService.Settings" |
+| `test/demo-admin-service.test.ts` | answers GET MappingEntries with 200 (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "DemoAdminService.Settings" |
+| `test/demo-admin-service.test.ts` | lists exactly Settings and MappingEntries in $metadata (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "DemoAdminService.Settings" |
+| `test/demo-admin-service.test.ts` | seeds exactly the five setting codes (F-02 AC-10) | AC-10 | fail: 404 - Invalid resource path "DemoAdminService.Settings" |
+| `test/demo-admin-service.test.ts` | seeds the auto-post limit 25000.00 (F-02 AC-10, R1) | AC-10, R1 | fail: 404 - Invalid resource path "DemoAdminService.Settings" |
+| `test/demo-admin-service.test.ts` | seeds mode SIMULATED, scene 1 and scripted true (F-02 AC-10) | AC-10 | fail: 404 - Invalid resource path "DemoAdminService.Settings" |
+| `test/demo-admin-service.test.ts` | seeds a customer rule naming both closing tasks of scene 4 (F-02 AC-10) | AC-10 | fail: 404 - Invalid resource path "DemoAdminService.Settings" |
+| `test/governance-service.test.ts` | answers GET Agents with 200 (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/governance-service.test.ts` | answers GET ModelUsageStats with 200 (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/governance-service.test.ts` | rejects POST on the read-only TraceEvents with a 4xx status (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/governance-service.test.ts` | lists exactly the entity sets of the contract in $metadata (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/governance-service.test.ts` | seeds the five agents with the technical users of the architecture (F-02 AC-11) | AC-11 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/governance-service.test.ts` | gives every agent purpose, owner, tools, autonomy rule, allowed actions and company codes (F-02 AC-11, R9) | AC-11, R9 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/governance-service.test.ts` | allows every agent company code 1010 (F-02 AC-11, R9) | AC-11, R9 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/governance-service.test.ts` | allows company code 1710 to the intercompany agent only (F-02 AC-11, R9) | AC-11, R9 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/governance-service.test.ts` | allows the closing advisor no posting or clearing action (F-02 AC-11, R9) | AC-11, R9 | fail: 404 - Invalid resource path "GovernanceService.Agents" |
+| `test/workspace-service.test.ts` | answers GET Runs with 200 (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | rejects POST on the read-only Proposals with a 4xx status (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | lists exactly the entity sets of the contract in $metadata (F-02 AC-9) | AC-9 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | seeds exactly two history runs (F-02 AC-20) | AC-20 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | seeds the history runs as completed simulated close-status runs of company code 1010 (F-02 AC-20) | AC-20 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | seeds the history runs in two different periods before 10/2026 (F-02 AC-20) | AC-20 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | gives each history run a goal text and starter M. Controller (F-02 AC-20) | AC-20 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | gives each history run at least one USER and one ASSISTANT message (F-02 AC-20) | AC-20 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | gives each history run plan steps that are all DONE (F-02 AC-20) | AC-20 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | gives each history run trace events (F-02 AC-20) | AC-20 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | seeds the 11 mapping entries with seqNo 1 to 11, part and counterpart (F-02 AC-21) | AC-21 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
+| `test/workspace-service.test.ts` | gives every mapping entry a status text with successor and condition (F-02 AC-21) | AC-21 | fail: 404 - Invalid resource path "WorkspaceService.Runs" |
