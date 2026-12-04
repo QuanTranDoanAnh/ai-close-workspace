@@ -1,13 +1,13 @@
 ---
 id: F-04
-verdict: FAIL
-verified-against: feature/20261205_01_policy-and-proposal-lifecycle @ 0dc5d39
+verdict: PASS
+verified-against: feature/20261205_01_policy-and-proposal-lifecycle @ ef39020
 date: 2026-12-05
 ---
 
 # Verification of F-04
 
-Verified independently by `spec-verifier`. One blocking finding (AC-7 grep). AC-36 is open by design: the plan sets the STATUS row to `Done` in task 16, after verification.
+Verified independently by `spec-verifier`. The first round at 0dc5d39 found one blocking finding (the AC-7 grep), with AC-36 open until task 16. Fix round 1 (ef39020, `fix(policy): use a neutral example amount in a doc comment`) changed only the doc comment at srv/policy/amounts.ts:41 and set the STATUS row to `Done`. Both are re-checked below. No blocking finding remains.
 
 ## Acceptance criteria
 
@@ -19,7 +19,7 @@ Verified independently by `spec-verifier`. One blocking finding (AC-7 grep). AC-
 | AC-4 | Met | `gives identical results field by field when the 48,200.00 decision is evaluated twice (F-04 AC-4, R1)` (test/policy/posting-rules.test.ts:181); `gives identical results when the 48,200.00 effect is computed twice (F-04 AC-4, R13)` (test/impact/impact-calculator.test.ts:97); `... anomaly is computed twice (F-04 AC-4, R13)` (:146). |
 | AC-5 | Met | test/orchestrator/posting-requests.test.ts:70 `posts automatically as document 0100000001 (F-04 AC-5, R1)`; :74 `writes two journal lines with poster AGENT_ACCR_01`; :79 `creates no proposal`; pure boundary test test/policy/posting-rules.test.ts:68 `posts 25,000.00 EUR automatically, at the limit`. |
 | AC-6 | Met | posting-requests.test.ts:98 `holds the entry for approval`, :102 `creates one PENDING proposal with reason code OVER_LIMIT (F-04 AC-6, R1, R5)`, :107 `names R1, the amount 25,000.01 and the limit 25,000.00 in the reason text`, :114 `writes no journal line`. Text: srv/_i18n/i18n.properties:38. |
-| AC-7 | **Not met** | Behaviour met: posting-requests.test.ts:130 `posts receipt 4500001008 of 48,200.00 EUR automatically when AUTO_POST_LIMIT is 50000.00 (F-04 AC-7, R1)`. The limit is read from `Settings` at srv/orchestrator/posting-requests.ts:204. Command not met: `git grep -n -E "25000\|25,000" -- srv` prints `srv/policy/amounts.ts:41:/** Formats cents for texts with fixed en grouping: 2500001 gives '25,000.01'. */`. The criterion requires the grep to print nothing. The match is a doc-comment example, not a limit literal. |
+| AC-7 | Met | posting-requests.test.ts:130 `posts receipt 4500001008 of 48,200.00 EUR automatically when AUTO_POST_LIMIT is 50000.00 (F-04 AC-7, R1)`. The limit is read from `Settings` at srv/orchestrator/posting-requests.ts:204. At ef39020, `git grep -n -E "25000\|25,000" -- srv` prints nothing. Round 1 at 0dc5d39 printed srv/policy/amounts.ts:41, a doc-comment example; the fix changed it to `4820000 gives '48,200.00'`, a comment-only change.
 | AC-8 | Met | posting-requests.test.ts:157 `refuses 4,800.00 EUR with a cause naming AUTO_POST_LIMIT when the setting is %s (F-04 AC-8, R1)`, with the cases missing, empty, `abc` and `-5.00`. Each asserts status 400, a message containing `AUTO_POST_LIMIT` and an unchanged state. posting-requests.test.ts:171 `refuses a 4,800.00 entry in USD with a cause naming the currency (F-04 AC-8)`. The rendered text is `Currency {0} is not supported...` (srv/_i18n/i18n.properties:17), so it names `USD`. Pure tests: test/policy/posting-rules.test.ts:44 and :129. |
 | AC-9 | Met | posting-requests.test.ts:202 `holds it with reason code SECOND_COMPANY_CODE (F-04 AC-9, R2, R5)`, :207 `names R2 in the reason text`, :211 `posts nothing although 3,150.00 is below the limit`. |
 | AC-10 | Met | posting-requests.test.ts:223 `creates exactly one proposal with reason code SECOND_COMPANY_CODE (F-04 AC-10, R1, R2)`, :228 `names both R1 and R2 in the reason text`. Code: srv/policy/posting-rules.ts:57-59. |
@@ -48,9 +48,9 @@ Verified independently by `spec-verifier`. One blocking finding (AC-7 grep). AC-
 | AC-33 | Met | `git grep -n "TraceEvents" -- srv` prints only srv/governance-service.cds:7 and srv/workspace-service.cds:13 (both `@readonly`), plus srv/orchestrator/trace-writer.ts:9. The trace writer contains only `INSERT` (:37-49) and a `SELECT` (:59-63). HTTP test: test/workspace-service-decisions.test.ts:84 `answers %s on TraceEvents of the %s service with 4xx and leaves the event unchanged (F-04 AC-33)` covers PATCH and DELETE on both services. |
 | AC-34 | Met | `carry a reason code and a reason text naming R1, R2 or R10 in line with the code (F-04 AC-34, R5)` in clearing-requests.test.ts:160, posting-requests.test.ts:465, proposal-lifecycle.test.ts:385, close-run-check.test.ts:186 and workspace-service-decisions.test.ts:73. |
 | AC-35 | Met | `git grep -n -i -E "ModelPort\|@sap-ai-sdk" -- srv` prints nothing. |
-| AC-36 | Open (plan task 16) | `git log main..HEAD --format=%s`: seven subjects, each accepted by `node tools/lint/check-commit-msg.mjs` (exit 0). Branch `feature/20261205_01_policy-and-proposal-lifecycle` follows GIT-02. The F-04 row of docs/work/STATUS.md:16 shows `In progress`, not `Done`. The plan sets it in task 16, after verification passes. The table format is unchanged. |
+| AC-36 | Met | `git log main..HEAD --format=%s`: eight subjects, each accepted by `node tools/lint/check-commit-msg.mjs` (exit 0), including `fix(policy): use a neutral example amount in a doc comment`. Branch `feature/20261205_01_policy-and-proposal-lifecycle` follows GIT-02. The F-04 row in docs/work/STATUS.md:16 reads `Done`. The diff against main changes only the status cell of that row, so the table format is unchanged. |
 
-Criteria met: 34 of 36. AC-7 is not met (blocking). AC-36 is pending task 16.
+Criteria met: 36 of 36 (at ef39020).
 
 ## Behavioural rules
 
@@ -72,17 +72,17 @@ Criteria met: 34 of 36. AC-7 is not met (blocking). AC-36 is pending task 16.
 
 | Command | Result line |
 |---|---|
-| `npm run lint` | All nine steps `pass`; exit 0 |
-| `npm test` | `Test Suites: 26 passed, 26 total` / `Tests: 440 passed, 440 total` |
+| `npm run lint` | All nine steps `pass`; exit 0 (re-run at ef39020: all nine `pass`) |
+| `npm test` | `Test Suites: 26 passed, 26 total` / `Tests: 440 passed, 440 total` (same at ef39020) |
 | `npx jest test/policy test/impact test/orchestrator test/workspace-service-decisions.test.ts test/db test/demo-admin-service.test.ts` | `Test Suites: 17 passed, 17 total` / `Tests: 332 passed, 332 total` |
 | `npm run lint:selftest` | `self-test passed`, exit 0 |
 | `npx cds compile srv --to csn` | exit 0, no error output |
 | `git diff main --stat -- tools/lint` | `tools/lint/standards.config.mjs \| 2 +-` (approved, open question 12) |
 | AC-3 grep | no output |
-| `git grep -n -E "25000\|25,000" -- srv` | `srv/policy/amounts.ts:41:/** Formats cents for texts with fixed en grouping: 2500001 gives '25,000.01'. */` |
+| `git grep -n -E "25000\|25,000" -- srv` | round 1: `srv/policy/amounts.ts:41` (a doc comment); at ef39020: no output |
 | `git grep -n "TraceEvents" -- srv` | governance-service.cds:7 (`@readonly`), orchestrator/trace-writer.ts:9, workspace-service.cds:13 (`@readonly`) |
 | `git grep -n -i -E "ModelPort\|@sap-ai-sdk" -- srv` | no output |
-| `git log main..HEAD --format=%s` with `check-commit-msg.mjs` | 7 subjects, all exit 0 |
+| `git log main..HEAD --format=%s` with `check-commit-msg.mjs` | 8 subjects at ef39020, all exit 0 |
 
 ## Scope and architecture
 
@@ -97,7 +97,8 @@ Criteria met: 34 of 36. AC-7 is not met (blocking). AC-36 is pending task 16.
 
 | # | Finding | File and line | Owner agent |
 |---|---|---|---|
-| 1 | AC-7 requires `git grep -n -E "25000\|25,000" -- srv` to print nothing. It prints the doc-comment example `'25,000.01'`. This is not a limit literal, but the criterion's command fails as written. Changing the example in the comment (for example to `2500001 gives '25,000.01'` → `1234501 gives '12,345.01'`) clears it. | srv/policy/amounts.ts:41 | backend-developer |
+
+None at ef39020. Round 1 had finding 1, the AC-7 grep matching srv/policy/amounts.ts:41; it is resolved by ef39020.
 
 ## Notes (not blocking)
 
@@ -108,4 +109,3 @@ Criteria met: 34 of 36. AC-7 is not met (blocking). AC-36 is pending task 16.
 - Implementer point 5: `decideClearing` does not compare currency (srv/policy/clearing-rules.ts:30-45). R10 and AC-11 to AC-13 define the match on business partner and amount only, so this is not a violation. A non-EUR bank line is not refused, unlike postings (AC-8 covers postings only).
 - Implementer point 6: the AC-8 USD test accepts a message matching `/USD|EUR/` (posting-requests.test.ts:182), which is weaker than "naming the currency". The rendered text `Currency USD is not supported. Post the entry in EUR.` (srv/_i18n/i18n.properties:17) does name it, so the criterion is met. Tightening the assertion to `USD` would make the test prove it.
 - In `approveProposal`, a caller that loses the PENDING to APPROVED race still calls the port (proposal-lifecycle.ts:152-161). One document results only because the port is idempotent on the stored key, which the concurrent test proves (AC-21).
-- AC-36: set the F-04 row to `Done` (task 16) once finding 1 is resolved.
