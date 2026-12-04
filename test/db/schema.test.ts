@@ -3,7 +3,7 @@ import { DOMAIN_ENTITIES, elementsOf, entityNames, loadModel, locationFile } fro
 
 const NS = 'closeworkspace';
 
-/** The enum table of the F-02 scope. */
+/** The enum table of the F-02 scope, with the F-04 additions (TraceAction, PNL_ACCOUNT_RANGES; F-04 decision 7). */
 const ENUMS: { entity: string; element: string; values: string[] }[] = [
   { entity: 'Runs', element: 'status', values: ['PLANNING', 'RUNNING', 'WAITING_FOR_DECISION', 'COMPLETED', 'FAILED'] },
   { entity: 'Runs', element: 'mode', values: ['LIVE', 'SIMULATED'] },
@@ -35,7 +35,27 @@ const ENUMS: { entity: string; element: string; values: string[] }[] = [
   { entity: 'ScheduledChecks', element: 'status', values: ['ACTIVE', 'CANCELLED', 'ENDED'] },
   { entity: 'Signals', element: 'status', values: ['NEW', 'SEEN'] },
   { entity: 'TraceEvents', element: 'actorType', values: ['AGENT', 'HUMAN', 'SCHEDULE'] },
-  { entity: 'Settings', element: 'code', values: ['AUTO_POST_LIMIT', 'CUSTOMER_RULE', 'MODE', 'SCRIPTED', 'SCENE'] },
+  {
+    entity: 'TraceEvents',
+    element: 'actionName',
+    values: [
+      'START_RUN',
+      'COMPLETE_STEP',
+      'POSTED',
+      'CLEARED',
+      'APPROVAL_REQUESTED',
+      'APPROVED',
+      'REJECTED',
+      'REVERSED',
+      'REOPENED',
+      'PERMISSION_DENIED',
+    ],
+  },
+  {
+    entity: 'Settings',
+    element: 'code',
+    values: ['AUTO_POST_LIMIT', 'CUSTOMER_RULE', 'MODE', 'SCRIPTED', 'SCENE', 'PNL_ACCOUNT_RANGES'],
+  },
   { entity: 'Agents', element: 'code', values: ['CLOSING_ADVISOR', 'ACCRUALS', 'INTERCOMPANY', 'CASH_MATCHING', 'RECEIVABLES'] },
   {
     entity: 'ModelUsageStats',
@@ -44,7 +64,7 @@ const ENUMS: { entity: string; element: string; values: string[] }[] = [
   },
 ];
 
-const CODE_ELEMENTS = ['status', 'mode', 'role', 'intent', 'reasonCode', 'actorType', 'scenario', 'code'];
+const CODE_ELEMENTS = ['status', 'mode', 'role', 'intent', 'reasonCode', 'actorType', 'actionName', 'scenario', 'code'];
 
 const AGENT_ASSOCIATIONS: [string, string][] = [
   ['PlanSteps', 'agent'],
@@ -130,7 +150,7 @@ describe('domain model (db/schema.cds)', () => {
     },
   );
 
-  it('types every status, mode, role, intent, reasonCode, actorType, scenario and code element with an enum type (F-02 AC-6)', () => {
+  it('types every status, mode, role, intent, reasonCode, actorType, actionName, scenario and code element with an enum type (F-02 AC-6, F-04 AC-2)', () => {
     const notEnum = DOMAIN_ENTITIES.flatMap((entity) =>
       Object.entries(elementsOf(csn, `${NS}.${entity}`))
         .filter(([name]) => CODE_ELEMENTS.includes(name))

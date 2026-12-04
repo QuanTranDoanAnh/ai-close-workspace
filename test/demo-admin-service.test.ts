@@ -35,12 +35,16 @@ describe('DemoAdminService projections and seed (F-02)', () => {
     expect(entitySets(response.data)).toEqual(['MappingEntries', 'Settings']);
   });
 
-  it('seeds exactly the five setting codes (F-02 AC-10)', () => {
-    expect([...settings.keys()].sort()).toEqual(['AUTO_POST_LIMIT', 'CUSTOMER_RULE', 'MODE', 'SCENE', 'SCRIPTED']);
+  it('seeds exactly the six setting codes, including the P&L account ranges (F-02 AC-10, F-04 AC-2)', () => {
+    expect([...settings.keys()].sort()).toEqual(['AUTO_POST_LIMIT', 'CUSTOMER_RULE', 'MODE', 'PNL_ACCOUNT_RANGES', 'SCENE', 'SCRIPTED']);
   });
 
   it('seeds the auto-post limit 25000.00 (F-02 AC-10, R1)', () => {
     expect(settings.get('AUTO_POST_LIMIT')).toBe('25000.00');
+  });
+
+  it('seeds the P&L account ranges 40000000-89999999 (F-04 AC-30, R13)', () => {
+    expect(settings.get('PNL_ACCOUNT_RANGES')).toBe('40000000-89999999');
   });
 
   it('seeds mode SIMULATED, scene 1 and scripted true (F-02 AC-10)', () => {
