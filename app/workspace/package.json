@@ -1,0 +1,7 @@
+{
+  "name": "closeworkspace-workspace",
+  "private": true,
+  "devDependencies": {
+    "@ui5/cli": "^4.1.0"
+  }
+}

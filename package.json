@@ -7,6 +7,9 @@
   "engines": {
     "node": ">=22.12"
   },
+  "workspaces": [
+    "app/workspace"
+  ],
   "scripts": {
     "lint": "node tools/lint/run.mjs",
     "lint:es": "eslint --no-error-on-unmatched-pattern db srv app test mock-bank tools eslint.config.mjs",
