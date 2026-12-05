@@ -307,6 +307,13 @@ Decisions 1 to 10 of the spec are taken. These are new:
 | 5 | AC-22 and AC-23 need a storyline run started while the app runs. There is no HTTP start until INT-01, and the local database is in memory, so another process cannot write to it. | (a) Automated evidence only: the poller tests (AC-22, AC-23 timing) plus the service test (the new run is first, its counter changes, criticality 2 at `WAITING_FOR_DECISION`). (b) (a) plus a manual check: start the server with `cds-tsx repl --run .` (unverified for the TS loader) and call `startRun` from `srv/orchestrator/run-start` in the same process while the browser watches. No new code. (c) A development-only trigger action (new code, not in the spec). **Recommendation: (b), falling back to (a) if the REPL route does not work.** | (b), user 2026-12-05: automated tests plus a manual REPL check; tests only if the REPL check does not work. |
 | 6 | Only if task 4 finds it: `cds-plugin-ui5` starts a UI5 server in every `cds.test` (slow, or network for the UI5 libraries). | (a) Turn the plugin off for the test profile through its documented configuration switch in `package.json` `cds`. (b) If the only switch is an environment variable, set it in a Jest setup file (`test/helpers/`, a change to the `jest` block of `package.json`). (c) Accept the slower tests. **Recommendation: (a) if it exists, else (b).** | (a), user 2026-12-05; else (b). |
 
+Decisions taken in fix round 1 (findings N1 and N2 of `fiori-review.md`):
+
+| # | Decision | Options | Answer |
+|---|---|---|---|
+| 7 | Notices placement (N1, intent 11, AC-9): both strips were in the collapsible `DynamicPageHeader`, and the History and Conversation pages showed none. | Keep in the header; move to the DynamicPage content; add the prototype notice to History and Conversation. | User 2026-12-05: move both strips to the top of the Workspace content (not collapsible), and add the prototype notice (`notice.prototype`) at the top of the History and Conversation pages. `MessageStrip` type Information, no close button. |
+| 8 | Close action on the polling-stopped box (N2, decision 9). | Retry only (Escape to dismiss); Retry plus Close. | User 2026-12-05: actions Retry (emphasised) and Close; Close leaves polling stopped; one open box at a time. |
+
 No deviation entry is planned (`docs/fiori-deviations.md` stays empty, AC-35). If the T7 check in task 6 fails, or the T11 check in task 9 points outside the allow-list, the work stops for the user.
 
 ## Verification

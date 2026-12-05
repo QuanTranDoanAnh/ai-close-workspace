@@ -176,14 +176,14 @@ export default class App extends BaseController {
     }
   }
 
-  /** One message box at a time (decision 7); Retry resumes, closing without Retry leaves polling stopped (decision 9). */
+  /** One message box at a time (decision 7); Retry resumes, Close leaves polling stopped (decision 9, fix round 1 decision 8). */
   private showPollingStopped(): void {
     if (this.isStoppedBoxOpen) {
       return;
     }
     this.isStoppedBoxOpen = true;
     MessageBox.error(this.getText('polling.stopped'), {
-      actions: [MessageBox.Action.RETRY],
+      actions: [MessageBox.Action.RETRY, MessageBox.Action.CLOSE],
       emphasizedAction: MessageBox.Action.RETRY,
       onClose: (action: unknown) => {
         this.isStoppedBoxOpen = false;

@@ -38,6 +38,16 @@ function textOf(control: Control, key: string): string {
   return bundle.getText(key) ?? '';
 }
 
+/** True if the control or one of its ancestors has an ID ending in the given view-local ID. */
+function isInside(control: UI5Element, containerId: string): boolean {
+  for (let current: UI5Element | null = control; current; current = current.getParent() as UI5Element | null) {
+    if (current.getId().endsWith(`--${containerId}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Actions and assertions on the three-pane frame of Close Workspace (F-06). */
 export default class AppPage extends Opa5 {
   /** Opens the local launchpad page on the Close Workspace intent, optionally with an in-app route. */
@@ -61,13 +71,15 @@ export default class AppPage extends Opa5 {
     return this;
   }
 
-  iShouldSeeTheNotice(stripId: string, key: string): this {
+  /** Checks a notice by its strip, its text and the absence of a close button, and that it sits in the given container. */
+  iShouldSeeTheNotice(stripId: string, key: string, containerId: string): this {
     this.waitFor({
       viewName: VIEW_NAME,
       id: stripId,
       matchers: [new I18NText({ propertyName: 'text', key }), new PropertyStrictEquals({ name: 'showCloseButton', value: false })],
-      success: () => Opa5.assert.ok(true, `The notice ${key} is shown without a close button`),
-      errorMessage: `The notice ${key} is not shown`,
+      check: (control: UI5Element) => isInside(control, containerId),
+      success: () => Opa5.assert.ok(true, `The notice ${key} is shown in ${containerId} without a close button`),
+      errorMessage: `The notice ${key} is not shown in ${containerId}`,
     });
     return this;
   }

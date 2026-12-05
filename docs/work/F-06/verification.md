@@ -1,7 +1,7 @@
 ---
 id: F-06
 verdict: FAIL
-verified-against: feature/20261205_05_close-workspace-frame at a33399d
+verified-against: feature/20261205_05_close-workspace-frame at 3de7876
 date: 2026-12-05
 ---
 
@@ -111,3 +111,80 @@ Observed in the local run: `GET /odata/v4/workspace/Runs(000000b0-0000-4000-8000
 - `git diff main --stat -- tools/lint`: no output. `git diff main -- docs/fiori-deviations.md`: no output.
 - `git diff main --stat -- package.json app/workspace/package.json`: `app/workspace/package.json | 10`, `package.json | 9` (task 4 commits); uncommitted change only `"version": "0.1.0"` in `app/workspace/package.json`.
 - The local launchpad sandbox shows its own shell logo in the shell bar (`flp.html` of `@sap-ux/preview-middleware`); the app renders no logo or SAP name of its own. For the main session to judge against the branding rule (the Work Zone site of F-08 sets its own).
+
+## Spec verification (spec-verifier, 2026-12-05)
+
+Verified against `feature/20261205_05_close-workspace-frame` at 3de7876, `git diff main...HEAD`. Commands run by the verifier in this session.
+
+### Gates
+
+- `npm run lint`: exit 0; `pass` for es, format, types, cds, files, fiori, i18n, btp, ui5; `check-cds-model`, `check-files`, `check-fiori`, `check-i18n`, `check-btp` each `0 error(s), 0 warning(s)`; ui5 linter `Success! No findings detected.`
+- `npm test`: `Test Suites: 39 passed, 39 total`, `Tests: 865 passed, 865 total`, `Time: 96.627 s`.
+- `npx jest test/app test/workspace-service-frame.test.ts test/workspace-service.test.ts`: `Test Suites: 4 passed`, `Tests: 189 passed`.
+- `npm run test:ui`: not re-run by the verifier; main session reports `PASS 4/4` (also recorded under Task 4 follow-up).
+- `git diff main --stat -- tools/lint`: empty. `git diff main -- docs/fiori-deviations.md docs/deviations.md`: empty.
+- Suppressions added (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `ui5lint-disable`, `prettier-ignore`) in `git diff main...HEAD`: none.
+- Plan greps for AC-29 (plan "Verification", lines 323-324): both print nothing (exit 1). The broader pattern `type="Information"` matches only the two `MessageStrip`s (`App.view.xml:63`, `:71`), which are message types the plan excludes explicitly.
+- AC-6 grep `FlexibleColumnLayout|ToolPage|SimpleForm|core:HTML|style=` in `app/workspace/webapp`: nothing.
+- AC-32 grep `sap\b|joule` (case-insensitive) in `app/workspace/webapp/i18n`: one line, `i18n.properties:82 notice.prototype=Partner concept prototype. Not an SAP product.`
+
+### Acceptance criteria
+
+| AC | Status | Evidence |
+|---|---|---|
+| AC-1 | Met | lint output above; `tools/lint` diff empty; no suppression added. |
+| AC-2 | Met | `npm test` 39/39, 865/865. Every `it`/`it.each`/`opaTest` in `test/app/workspace/*.test.ts`, `test/workspace-service-frame.test.ts` and `FrameJourney.ts` carries `(F-06 AC-n)` (the one multi-line `it.each` at `formatter.test.ts:170-171` carries it on its name line). Changed F-02 test `workspace-service.test.ts:63` now `(F-02 AC-9, F-06 AC-31)`, expected list gains `Settings` (contract change of plan, not a test bent to fit). |
+| AC-3 | Met | `git diff main...HEAD -- package.json app/workspace/package.json`: exactly the seven packages of plan table lines 174-180 (decisions needed 1-3 answered at plan lines 303-305); one `build(deps)` commit each (fbfa134, b4243fa, 543037c, 7d5bf65, 349306b, 10a39e6, 52a5a47). |
+| AC-4 | Manual, open | Screenshots show the launchpad shell bar with "Close Workspace" and the user menu, but the tile press is not recorded. |
+| AC-5 | Met | lint:fiori and lint:ui5 zero findings; `manifest.json`: `_version` 2.0.0, `minUI5Version` 1.148.13, no theme, inbound `CloseWorkspace-display`, `contentDensities` cozy and compact, libs `sap.m`, `sap.f`, `sap.ui.core`, `sap.ui.layout`; `ui5.yaml:32` `theme: sap_horizon`. |
+| AC-6 | Met | `App.view.xml:10-155` one `ResponsiveSplitter` with History, Workspace, Conversation `SplitPane`s; grep above empty; `frame-september-1440.png`. |
+| AC-7 | Manual, open | T7 table (task 6) on the empty frame only; `requiredParentWidth` 1024 / 0 / 600 at `App.view.xml:12,48,120`. The t7 screenshots predate task 9 (no notices, History empty); re-check with the September run selected. |
+| AC-8 | Manual, open | Task 6 measurements on the empty frame; "no content overlaps" with real content not yet judged. |
+| AC-9 | Met | Fix round 1 (N1, plan decision 7): OPA `shows the notices on every page and lists the seeded runs newest first (F-06 AC-9, AC-14, AC-36)` checks `I18NText`, `showCloseButton` = false and the container of each strip, before any selection: `prototypeMessageStrip` and `sampleDataMessageStrip` inside `workspaceContentVBox` (DynamicPage content, not the collapsible header), `historyPrototypeMessageStrip` in `historyPage`, `conversationPrototypeMessageStrip` in `conversationPage` (`view/App.view.xml`). `npm run test:ui`: `PASS 4/4`. |
+| AC-10 | Manual, open | No automated test (see note on `sampleDataVisible`). |
+| AC-11 | Met | `t7-width-1440.png`: Workspace "No run selected / Select a run in History to see its plan and decisions.", Conversation "No conversation selected / Select a run in History to see its conversation."; `frame-run-not-found.png` with the final frame. |
+| AC-12 | Manual, open | History `noData` exists (`App.view.xml:26`), "No runs yet" visible in `t7-width-1440.png`, but not shown with `Runs` deleted. |
+| AC-13 | Manual, open | |
+| AC-14 | Met | OPA (titles in order, `status.done`, state `Success`); service tests `lists the September run above the August run, newest first (F-06 AC-14)`, `gives both seeded runs status COMPLETED with criticality 3, Positive (F-06 AC-14)`. |
+| AC-15 | Met | OPA `iShouldSeeTheWorkspaceHeader` (title, 1010, 09/2026, `mode.simulated`, `status.done` + `Success`) and `iShouldSeeTheConversation`; service tests for header and three messages. |
+| AC-16 | Met | OPA `switches Workspace and Conversation together to the August run (F-06 AC-16, AC-36)`; one element binding on the splitter shared by both panes (plan task 9). |
+| AC-17 | Met | OPA checks `info` = AI notice at positions 1, 2 and '' at 0; formatter tests `aiNoticeText ... (F-06 AC-17)`. T11 wording not confirmed by the MCP servers (note). |
+| AC-18 | Met | OPA `selects the run given in the URL (F-06 AC-18, AC-36)`. |
+| AC-19 | Met | Service test `answers an unknown run ID with 404 (F-06 AC-19)`; `frame-run-not-found.png`: "The run could not be found. Select a run in History.", no selection, empty states. |
+| AC-20 | Manual, open | Task 9 records focus on `workspaceDynamicPageTitle` after selection; keyboard walk-through not done. |
+| AC-21 | Met | `change-poller.test.ts` `reads the counter of the selected run 9 to 11 times in 20 seconds (F-06 AC-21)` and siblings (5 tests); local run observation in task 10. |
+| AC-22 | Partly, on-screen open | Poller tests (5) plus service tests `raises the changeCounter ... (F-06 AC-22)`, `gives the run at WAITING_FOR_DECISION the criticality 2, Critical (F-06 AC-22)`. Manual REPL check of plan decision 5 open. |
+| AC-23 | Partly, on-screen open | Poller tests (5), `lists the new run first, above the September run (F-06 AC-23)`. |
+| AC-24 | Partly, on-screen open | Poller tests (9) in `ChangePoller: run selection`. |
+| AC-25 | Partly, on-screen open | Poller tests (7) in `failed read (decisions 7 and 10)`. Fix round 1 (N2, plan decision 8): the box offers Retry (emphasised) and Close; one-box guard `isStoppedBoxOpen` unchanged (`controller/App.controller.ts` `showPollingStopped`). Box text, both actions and panes keeping content not yet seen on screen. |
+| AC-26 | Partly, on-screen open | Poller tests (7). Retry still calls `poller.retry()` (`showPollingStopped`); on-screen check open. |
+| AC-27 | Partly, on-screen open | Poller tests (4). Close (fix round 1) leaves polling stopped: `onClose` calls `retry()` only for Retry. On-screen check of Retry and Close open. |
+| AC-28 | Met | `formatter.test.ts` (11 tests tagged AC-28, every code of the table via `test/helpers/status-vocabulary.ts`, including `REVERSED` → "Reversed", `None`, key with text-type comment). |
+| AC-29 | Met | Plan greps empty; `App.view.xml:38-40`, `:101-103` bind text/state/icon through `.formatter.runStatus*`. |
+| AC-30 | Met | `delivers for %s %s the criticality %i of the formatter state (F-06 AC-30)` over every row of `STATUS_MAPPING`; `returns the September run as COMPLETED with criticality 3`; `answers PATCH of statusCriticality with 4xx`. Equality with the formatter is through the shared helper both suites assert against. |
+| AC-31 | Met | Five tests in `workspace-service-frame.test.ts:114-142`. |
+| AC-32 | Met | lint:i18n 0 findings; grep above. "Joule" occurs in `db/data/closeworkspace-MappingEntries.csv` (F-02, not part of this diff; outside the app i18n files). |
+| AC-33 | Manual, open | No theme or density screenshots yet. |
+| AC-34 | Manual, open | Depends on AC-33. |
+| AC-35 | Met | Plan "UI elements" table (lines 262-280) names an article per element, Message Box for run-not-found (279) and polling stopped (280); deviation logs unchanged. |
+| AC-36 | Met | `FrameJourney.ts` 4 tests; `npm run test:ui` PASS 4/4 (main session, Task 4 follow-up). |
+| AC-37 | Open | Commit subjects follow GIT-01 (14 commits above), branch follows GIT-02; `STATUS.md:18` F-06 row is `In progress`, not `Done` (main session's closing step). |
+
+Met 21 of 37; 6 partly (automated evidence, on-screen part open); 9 manual open; 1 open (STATUS row).
+
+### Rules and architecture
+
+- R4/R13: the formatter maps codes to texts, states and icons only (`formatter.ts`); no model call, no figure computed. R7 analogue: poller stop/retry tests (AC-25 to AC-27). No `srv/policy/`, `srv/impact/` or `ModelPort` change in the diff.
+- Non-negotiables: no credentials or real data in the diff; `--browser-basic-auth-password mocked` is the mocked-auth placeholder, not a credential.
+
+### Blocking findings
+
+None.
+
+### Notes (non-blocking)
+
+1. `formatter.sampleDataVisible` (`app/workspace/webapp/model/formatter.ts:168-170`, used at `App.view.xml:75-78`) has no Jest test; it carries the decision-6 logic of AC-10, which has no automated evidence. Not in the plan's contract (plan task 9 named an expression binding with `view>/isModeSimulated`). Owner: ui-developer / test-author.
+2. Branding: the local launchpad sandbox of `@sap-ux/preview-middleware` shows the SAP logo in the shell bar (all screenshots in `docs/40_screenshots/F-06/`). The app renders none itself; the user should judge whether these screenshots may be shown (non-negotiable 1).
+3. T11 (AI notice control and wording) is unconfirmed by the `ui5`/`fiori` MCP servers; fiori-reviewer to confirm.
+4. `docs/intent-spec.md` was amended in this branch (07be1be) although the spec says the user applies it; confirm the user approved that commit.
+5. The t7 screenshots were taken before task 9; AC-7 needs a re-run on the final frame with a run selected.

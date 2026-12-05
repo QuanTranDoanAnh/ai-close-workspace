@@ -11,6 +11,14 @@
       <l:PaneContainer id="framePaneContainer" orientation="Horizontal">
         <l:SplitPane id="historySplitPane" requiredParentWidth="1024" demandPane="true">
           <Page id="historyPage" title="{i18n>history.title}" busy="{view>/historyBusy}">
+            <MessageStrip
+              id="historyPrototypeMessageStrip"
+              text="{i18n>notice.prototype}"
+              type="Information"
+              showIcon="true"
+              showCloseButton="false"
+              class="sapUiTinyMargin"
+            />
             <List
               id="historyList"
               mode="SingleSelectMaster"
@@ -56,27 +64,7 @@
             </f:title>
             <f:header>
               <f:DynamicPageHeader id="workspaceDynamicPageHeader">
-                <VBox id="noticeVBox">
-                  <MessageStrip
-                    id="prototypeMessageStrip"
-                    text="{i18n>notice.prototype}"
-                    type="Information"
-                    showIcon="true"
-                    showCloseButton="false"
-                    class="sapUiTinyMarginBottom"
-                  />
-                  <MessageStrip
-                    id="sampleDataMessageStrip"
-                    text="{i18n>notice.sampleData}"
-                    type="Information"
-                    showIcon="true"
-                    showCloseButton="false"
-                    class="sapUiTinyMarginBottom"
-                    visible="{
-                      parts: [{ path: 'view>/settingMode' }, { path: 'mode', targetType: 'any' }],
-                      formatter: '.formatter.sampleDataVisible'
-                    }"
-                  />
+                <VBox id="runAttributesVBox">
                   <ObjectAttribute
                     id="companyCodeObjectAttribute"
                     title="{i18n>run.companyCode}"
@@ -107,18 +95,48 @@
               </f:DynamicPageHeader>
             </f:header>
             <f:content>
-              <IllustratedMessage
-                id="workspaceIllustratedMessage"
-                illustrationType="sapIllus-NoData"
-                title="{i18n>workspace.emptyTitle}"
-                description="{i18n>workspace.emptyText}"
-                visible="{= !${view>/hasRun} }"
-              />
+              <VBox id="workspaceContentVBox">
+                <MessageStrip
+                  id="prototypeMessageStrip"
+                  text="{i18n>notice.prototype}"
+                  type="Information"
+                  showIcon="true"
+                  showCloseButton="false"
+                  class="sapUiTinyMarginBottom"
+                />
+                <MessageStrip
+                  id="sampleDataMessageStrip"
+                  text="{i18n>notice.sampleData}"
+                  type="Information"
+                  showIcon="true"
+                  showCloseButton="false"
+                  class="sapUiTinyMarginBottom"
+                  visible="{
+                    parts: [{ path: 'view>/settingMode' }, { path: 'mode', targetType: 'any' }],
+                    formatter: '.formatter.sampleDataVisible'
+                  }"
+                />
+                <IllustratedMessage
+                  id="workspaceIllustratedMessage"
+                  illustrationType="sapIllus-NoData"
+                  title="{i18n>workspace.emptyTitle}"
+                  description="{i18n>workspace.emptyText}"
+                  visible="{= !${view>/hasRun} }"
+                />
+              </VBox>
             </f:content>
           </f:DynamicPage>
         </l:SplitPane>
         <l:SplitPane id="conversationSplitPane" requiredParentWidth="600" demandPane="true">
           <Page id="conversationPage" title="{i18n>conversation.title}" busy="{view>/messagesBusy}">
+            <MessageStrip
+              id="conversationPrototypeMessageStrip"
+              text="{i18n>notice.prototype}"
+              type="Information"
+              showIcon="true"
+              showCloseButton="false"
+              class="sapUiTinyMargin"
+            />
             <List
               id="conversationList"
               showSeparators="Inner"

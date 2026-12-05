@@ -14,10 +14,12 @@ Opa5.extendConfig({
 
 const onTheApp = new AppPage();
 
-opaTest('shows both notices and lists the seeded runs newest first (F-06 AC-9, AC-14, AC-36)', function () {
+opaTest('shows the notices on every page and lists the seeded runs newest first (F-06 AC-9, AC-14, AC-36)', function () {
   onTheApp.iStartTheAppFromTheLaunchpad();
-  onTheApp.iShouldSeeTheNotice('prototypeMessageStrip', 'notice.prototype');
-  onTheApp.iShouldSeeTheNotice('sampleDataMessageStrip', 'notice.sampleData');
+  onTheApp.iShouldSeeTheNotice('historyPrototypeMessageStrip', 'notice.prototype', 'historyPage');
+  onTheApp.iShouldSeeTheNotice('prototypeMessageStrip', 'notice.prototype', 'workspaceContentVBox');
+  onTheApp.iShouldSeeTheNotice('sampleDataMessageStrip', 'notice.sampleData', 'workspaceContentVBox');
+  onTheApp.iShouldSeeTheNotice('conversationPrototypeMessageStrip', 'notice.prototype', 'conversationPage');
   onTheApp.iShouldSeeTheRunsInHistory([SEPTEMBER_RUN.title, AUGUST_RUN.title], 'status.done');
 });
 
