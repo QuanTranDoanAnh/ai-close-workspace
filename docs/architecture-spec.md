@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document type | Technical solution architecture specification |
-| Version | 0.4 (draft for review) |
+| Version | 0.5 (draft for review) |
 | Date | 22 November 2026 |
 | Owner | [Owner name] |
 | Companion document | Intent Specification, `autonomous-finance-demo-intent-spec.md`, version 0.4 |
@@ -15,6 +15,7 @@ Identifiers such as INT-04, R1 and scene numbers refer to the intent specificati
 
 | Version | Change |
 |---|---|
+| 0.5 | One agent loop iteration may return several tool calls, each checked by the policy engine and traced on its own (5.3). The agent loop is hand-written behind `ModelPort`; the SAP Cloud SDK for AI adapter and the T3 spike move to work item F-10 (AD-15, 5.3, 5.4, T3). Replay is keyed by agent, step and call number (5.4). |
 | 0.4 | Backend changed from CAP Java to CAP Node.js with TypeScript (AD-01). New sections 1.1 Technology stack and 1.2 App composition. The demonstration is now three Fiori apps: Close Workspace (freestyle), Agent Governance and Demo Administration (both Fiori elements). New `GovernanceService`. Agent loops on LangGraph JS, scheduling on CAP event queues. New decisions AD-14 and AD-15, new rule FE-23, new risks T13 and T14. |
 | 0.3 | SAP Fiori made mandatory: new section 6 with development rules FE-01 to FE-22, quality gates, rules for AI-assisted development and a deviation log. User interface design (5.1) rebuilt on Fiori patterns: launchpad shell, responsive splitter, feed controls. Decisions AD-02 revised and AD-13 added. Build plan and risks updated. Sections 6 to 15 of version 0.2 are now sections 7 to 16. |
 | 0.2 | User interface redesigned as three panes (History, Workspace, Conversation). New components: conversation handler, scheduler, signal handler, impact calculator, agent register. Policy engine extended with the permission intersection (R9) and the clearing rule (R10). Data model and service interface extended. New mapping to the parts of Joule Work. Build plan re-estimated. |
@@ -123,7 +124,7 @@ Composition rules:
 | AD-13 | The three panes use the Fiori responsive splitter layout inside the launchpad shell | The Fiori guideline excludes the flexible column layout for a main area with side panes and points to the responsive splitter for that case | Flexible column layout, or a tool page with side navigation. Both rejected as not guideline-conform for this structure. |
 | AD-12 | Permission intersection is evaluated in the policy engine before every tool call | Mirrors the principle SAP describes for its agent gateway, without depending on it | Rely on the agent's technical user alone. Rejected: an agent could exceed what the user may do. |
 | AD-14 | Three apps on one launchpad: Close Workspace, Agent Governance, Demo Administration. The last two are SAP Fiori elements apps. | Governance and administration are lists and forms, which Fiori elements generates from annotations with almost no UI code and full guideline conformance (FD-18). The controller's screen stays focused. | One app with dialogs for the register and demo control. Less navigation, but more freestyle code to keep compliant. |
-| AD-15 | Agent loops are built with LangGraph JS on the orchestration client of the SAP Cloud SDK for AI. Agents run in the service process. | A maintained framework for bounded tool-calling loops in TypeScript, on SAP's supported model access path. In-process agents avoid deployment work that adds nothing to the demo. | Hand-written loop on the orchestration client: fewer dependencies, kept as the fallback. One microservice per agent: rejected for a prototype. |
+| AD-15 | Agent loops are a hand-written bounded loop in TypeScript behind `ModelPort`, with tool schemas in `zod`. An adapter on the orchestration client of the SAP Cloud SDK for AI plugs in behind the same port (work item F-10). Agents run in the service process. | Fewest dependencies for the scripted demo. The port keeps agents independent of the model access path. In-process agents avoid deployment work that adds nothing to the demo. | LangGraph JS on the orchestration client: deferred, reconsidered after the T3 spike in F-10. One microservice per agent: rejected for a prototype. |
 
 ## 3. System context
 
@@ -306,7 +307,7 @@ All three apps are SAP Fiori apps. Section 6 holds the mandatory design and deve
 
 ### 5.3 Agent runtime
 
-Each agent is a bounded tool-calling loop: the model receives the agent's task, the tool descriptions and the tool results so far, and returns either a tool call or a final result. The loop is a LangGraph JS graph on the orchestration client of the SAP Cloud SDK for AI (AD-15). Limits: at most 8 iterations and a 30-second budget per agent step. All tool inputs and outputs are validated in code against schemas defined with `zod`.
+Each agent is a bounded tool-calling loop: the model receives the agent's task, the tool descriptions and the tool results so far, and returns either one or more tool calls or a final result. Each tool call is checked by the policy engine and traced on its own. The loop is a hand-written TypeScript loop behind `ModelPort` (AD-15); an adapter on the orchestration client of the SAP Cloud SDK for AI is added in work item F-10. Limits: at most 8 iterations and a 30-second budget per agent step. All tool inputs and outputs are validated in code against schemas defined with `zod`.
 
 | Agent | Task | Tools | Autonomy rule | Technical user |
 |---|---|---|---|---|
@@ -321,11 +322,11 @@ Each agent is a bounded tool-calling loop: the model receives the agent's task, 
 
 ### 5.4 Model access
 
-- Access through the generative AI hub orchestration service using the SAP Cloud SDK for AI for JavaScript (`@sap-ai-sdk/orchestration`, and `@sap-ai-sdk/langchain` for the agent loops).
+- Access through the generative AI hub orchestration service using the SAP Cloud SDK for AI for JavaScript (`@sap-ai-sdk/orchestration`), added in work item F-10 behind `ModelPort`.
 - Model: configurable by deployment ID. Temperature 0. Structured (JSON schema) output for message classification and tool calls.
 - Uses of the model: message classification (INT-01, INT-11), tool selection inside each agent loop, phrasing of assistant replies, explanation text on proposals (R5), and the close summary (INT-09).
 - Number safety: reply, explanation and summary prompts receive figures as named placeholders. The service substitutes the values after generation and rejects any output that contains a digit sequence not present in the input data (R4, R13).
-- Scripted switch: `ModelPort` is bound to a replay adapter that returns stored responses keyed by prompt hash. Stored responses are recorded from a successful rehearsal run that follows the storyline word for word.
+- Scripted switch: `ModelPort` is bound to a replay adapter that returns stored responses keyed by agent, step and call number. The prompt hash is logged for diagnosis only. A missing response ends the step FAILED; there is no fallback to a live model. Until work item F-10 the stored responses are hand-written placeholders. F-10 replaces them with responses recorded from a successful rehearsal run that follows the storyline word for word.
 - Usage: every model call increments the usage counter for its agent or for the conversation handler (INT-15).
 
 ### 5.5 Persistence
@@ -874,7 +875,7 @@ Two points to state in the proposal:
 |---|---|---|---|
 | T1 | Released API for reading closing tasks is unconfirmed | Open point | Check SAP Business Accelerator Hub. Fall back to the simulated store. |
 | T2 | Per-agent communication users may be limited in a shared demo tenant | Risk | Confirm with the tenant owner. Fall back to one integration user and state it in the demo. |
-| T3 | Tool-calling behaviour of the chosen model through the SDK's orchestration client and LangGraph JS | Risk | Spike in WP3, day 1. If unstable, fall back to a hand-written loop on the orchestration client with structured output. |
+| T3 | Tool-calling behaviour of the chosen model through the SDK's orchestration client and LangGraph JS | Risk | Spike moved to work item F-10. F-05 builds the hand-written loop (the former fallback) behind `ModelPort`. F-10 tests tool calling through the SDK's orchestration client and records the stored responses. |
 | T4 | Clearing in the standard is asynchronous | Design impact | Adapter polls, the activity tab shows "clearing requested" then "cleared". |
 | T5 | Reset in live mode must reverse postings | Design impact | Store document numbers per run. Reverse in posting order. |
 | T6 | Partner entitlements for AI Core consumption | Open point | Confirm test, demo and development AI unit allowance before WP3. |
