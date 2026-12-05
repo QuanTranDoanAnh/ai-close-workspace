@@ -3,7 +3,7 @@ import { DOMAIN_ENTITIES, elementsOf, entityNames, loadModel, locationFile } fro
 
 const NS = 'closeworkspace';
 
-/** The enum table of the F-02 scope, with the F-04 additions (TraceAction, PNL_ACCOUNT_RANGES; F-04 decision 7). */
+/** The enum table of the F-02 scope, with the F-04 additions (TraceAction, PNL_ACCOUNT_RANGES; F-04 decision 7) and the F-05 additions (TOOL_CALL, TraceEvents.outcome; F-05 decision 10). */
 const ENUMS: { entity: string; element: string; values: string[] }[] = [
   { entity: 'Runs', element: 'status', values: ['PLANNING', 'RUNNING', 'WAITING_FOR_DECISION', 'COMPLETED', 'FAILED'] },
   { entity: 'Runs', element: 'mode', values: ['LIVE', 'SIMULATED'] },
@@ -49,8 +49,10 @@ const ENUMS: { entity: string; element: string; values: string[] }[] = [
       'REVERSED',
       'REOPENED',
       'PERMISSION_DENIED',
+      'TOOL_CALL',
     ],
   },
+  { entity: 'TraceEvents', element: 'outcome', values: ['SUCCEEDED', 'FAILED'] },
   {
     entity: 'Settings',
     element: 'code',
@@ -64,7 +66,7 @@ const ENUMS: { entity: string; element: string; values: string[] }[] = [
   },
 ];
 
-const CODE_ELEMENTS = ['status', 'mode', 'role', 'intent', 'reasonCode', 'actorType', 'actionName', 'scenario', 'code'];
+const CODE_ELEMENTS = ['status', 'mode', 'role', 'intent', 'reasonCode', 'actorType', 'actionName', 'scenario', 'code', 'outcome'];
 
 const AGENT_ASSOCIATIONS: [string, string][] = [
   ['PlanSteps', 'agent'],
@@ -192,5 +194,15 @@ describe('domain model (db/schema.cds)', () => {
 
   it('links Signals.sourceCheck by a to-one association to ScheduledChecks (F-02 AC-7)', () => {
     expect(isToOneAssociationTo('Signals', 'sourceCheck', `${NS}.ScheduledChecks`)).toBe(true);
+  });
+
+  it('adds TOOL_CALL to TraceAction (F-05 AC-37)', () => {
+    expect(Object.keys(csn.definitions[`${NS}.TraceAction`]?.enum ?? {})).toContain('TOOL_CALL');
+  });
+
+  it('types TraceEvents.outcome with the enum TraceOutcome of exactly SUCCEEDED and FAILED (F-05 AC-37)', () => {
+    const outcome = elementsOf(csn, `${NS}.TraceEvents`).outcome;
+    expect(outcome?.type).toBe(`${NS}.TraceOutcome`);
+    expect(Object.keys(csn.definitions[`${NS}.TraceOutcome`]?.enum ?? {}).sort()).toEqual(['FAILED', 'SUCCEEDED']);
   });
 });

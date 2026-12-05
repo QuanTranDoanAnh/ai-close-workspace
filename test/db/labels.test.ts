@@ -82,6 +82,13 @@ describe('domain model labels (db/labels.cds)', () => {
     expect(uncommented).toEqual([]);
   });
 
+  it('labels TraceEvents.outcome with an i18n key that has an #XFLD comment (F-05 AC-37)', () => {
+    const title = elementsOf(csn, 'closeworkspace.TraceEvents').outcome?.['@title'];
+    const key = I18N_REF.exec(title ?? '')?.[1] ?? '';
+    expect(key).not.toBe('');
+    expect(readBundle().get(key)).toMatch(/^#\s*XFLD(:|\s|$)/);
+  });
+
   it('keeps @title out of db/schema.cds, db/sim-schema.cds and the service models (F-02 AC-8)', () => {
     const files = [
       path.join(ROOT, 'db', 'schema.cds'),
