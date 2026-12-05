@@ -94,6 +94,20 @@ type SettingCode : String(30) enum {
   MODE;
   SCRIPTED;
   SCENE;
+  PNL_ACCOUNT_RANGES;
+}
+
+type TraceAction : String(30) enum {
+  START_RUN;
+  COMPLETE_STEP;
+  POSTED;
+  CLEARED;
+  APPROVAL_REQUESTED;
+  APPROVED;
+  REJECTED;
+  REVERSED;
+  REOPENED;
+  PERMISSION_DENIED;
 }
 
 type AgentCode : String(30) enum {

@@ -72,18 +72,21 @@ annotate closeworkspace.Proposals with {
   idempotencyKey   @title: '{i18n>proposal.idempotencyKey}';
   decidedBy        @title: '{i18n>proposal.decidedBy}';
   decidedAt        @title: '{i18n>proposal.decidedAt}';
+  postingDate      @title: '{i18n>proposal.postingDate}';
+  reference        @title: '{i18n>common.reference}';
   lines            @title: '{i18n>proposal.lines}';
   sources          @title: '{i18n>proposal.sources}';
 };
 
 annotate closeworkspace.ProposalLines with {
-  proposal    @title: '{i18n>common.proposal}';
-  companyCode @title: '{i18n>common.companyCode}';
-  glAccount   @title: '{i18n>common.glAccount}';
-  accountText @title: '{i18n>proposalLine.accountText}';
-  debit       @title: '{i18n>proposalLine.debit}';
-  credit      @title: '{i18n>proposalLine.credit}';
-  currency    @title: '{i18n>common.currency}';
+  proposal           @title: '{i18n>common.proposal}';
+  companyCode        @title: '{i18n>common.companyCode}';
+  glAccount          @title: '{i18n>common.glAccount}';
+  accountText        @title: '{i18n>proposalLine.accountText}';
+  debit              @title: '{i18n>proposalLine.debit}';
+  credit             @title: '{i18n>proposalLine.credit}';
+  currency           @title: '{i18n>common.currency}';
+  partnerCompanyCode @title: '{i18n>proposalLine.partnerCompanyCode}';
 };
 
 annotate closeworkspace.EvidenceItems with {
@@ -121,13 +124,14 @@ annotate closeworkspace.Signals with {
 };
 
 annotate closeworkspace.TraceEvents with {
-  run        @title: '{i18n>common.run}';
-  occurredAt @title: '{i18n>common.occurredAt}';
-  actor      @title: '{i18n>traceEvent.actor}';
-  actorType  @title: '{i18n>traceEvent.actorType}';
-  actionName @title: '{i18n>traceEvent.actionName}';
-  text       @title: '{i18n>common.text}';
-  reference  @title: '{i18n>common.reference}';
+  run             @title: '{i18n>common.run}';
+  occurredAt      @title: '{i18n>common.occurredAt}';
+  actor           @title: '{i18n>traceEvent.actor}';
+  actorType       @title: '{i18n>traceEvent.actorType}';
+  actionName      @title: '{i18n>traceEvent.actionName}';
+  text            @title: '{i18n>common.text}';
+  reference       @title: '{i18n>common.reference}';
+  sourceReference @title: '{i18n>traceEvent.sourceReference}';
 };
 
 annotate closeworkspace.Agents with {
