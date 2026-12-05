@@ -132,6 +132,7 @@ annotate closeworkspace.TraceEvents with {
   text            @title: '{i18n>common.text}';
   reference       @title: '{i18n>common.reference}';
   sourceReference @title: '{i18n>traceEvent.sourceReference}';
+  outcome         @title: '{i18n>traceEvent.outcome}';
 };
 
 annotate closeworkspace.Agents with {

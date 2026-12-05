@@ -19,7 +19,11 @@ export type TraceAction =
   | 'REJECTED'
   | 'REVERSED'
   | 'REOPENED'
-  | 'PERMISSION_DENIED';
+  | 'PERMISSION_DENIED'
+  | 'TOOL_CALL';
+
+/** Values of closeworkspace.TraceOutcome; set on TOOL_CALL events only (F-05 decision 10). */
+export type TraceOutcome = 'SUCCEEDED' | 'FAILED';
 
 export interface TraceInput {
   runId: string;
@@ -30,6 +34,7 @@ export interface TraceInput {
   text: TextRef;
   reference?: string;
   sourceReference?: string;
+  outcome?: TraceOutcome;
 }
 
 /** Inserts one trace event; the text is stored rendered (INT-08). */
@@ -45,6 +50,7 @@ export async function writeTraceEvent(event: TraceInput): Promise<void> {
       text: renderText(event.text),
       reference: event.reference ?? null,
       sourceReference: event.sourceReference ?? null,
+      outcome: event.outcome ?? null,
     }),
   );
 }

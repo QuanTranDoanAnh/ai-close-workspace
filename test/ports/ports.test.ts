@@ -104,8 +104,15 @@ function tsFilesUnder(folder: string): string[] {
 }
 
 describe('port contracts (srv/ports)', () => {
-  it('holds exactly the three port files bank, closing-task and ledger (F-03 AC-3)', () => {
-    expect(portFiles()).toEqual(['bank.port.ts', 'closing-task.port.ts', 'ledger.port.ts']);
+  it('holds exactly the port files of F-03 and F-05: agent, bank, closing-task, ledger, model and posting (F-03 AC-3, F-05 AC-10)', () => {
+    expect(portFiles()).toEqual([
+      'agent.port.ts',
+      'bank.port.ts',
+      'closing-task.port.ts',
+      'ledger.port.ts',
+      'model.port.ts',
+      'posting.port.ts',
+    ]);
   });
 
   it('contains only type declarations and type-only imports (F-03 AC-3, SRV-10)', () => {
@@ -141,8 +148,8 @@ describe('port contracts (srv/ports)', () => {
     });
   });
 
-  it('declares no ModelPort anywhere in srv yet (F-03 AC-3)', () => {
+  it('declares ModelPort only in srv/ports/model.port.ts (F-03 AC-3, F-05 AC-10)', () => {
     const declaring = tsFilesUnder(SRV_DIR).filter((file) => /\b(interface|type|class)\s+ModelPort\b/.test(fs.readFileSync(file, 'utf8')));
-    expect(declaring).toEqual([]);
+    expect(declaring.map((file) => path.relative(SRV_DIR, file).split(path.sep).join('/'))).toEqual(['ports/model.port.ts']);
   });
 });

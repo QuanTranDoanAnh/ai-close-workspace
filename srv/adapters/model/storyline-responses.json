@@ -1,0 +1,168 @@
+[
+  {
+    "consumer": "CLOSING_ADVISOR",
+    "stepSeqNo": 1,
+    "callNo": 1,
+    "placeholder": "Hand-written for F-05; replace with a response recorded from a rehearsal run in F-10.",
+    "selection": {
+      "kind": "TOOL_CALLS",
+      "calls": [
+        {
+          "tool": "listClosingTasks",
+          "input": {}
+        }
+      ]
+    }
+  },
+  {
+    "consumer": "CLOSING_ADVISOR",
+    "stepSeqNo": 1,
+    "callNo": 2,
+    "placeholder": "Hand-written for F-05; replace with a response recorded from a rehearsal run in F-10.",
+    "selection": {
+      "kind": "FINAL"
+    }
+  },
+  {
+    "consumer": "ACCRUALS",
+    "stepSeqNo": 2,
+    "callNo": 1,
+    "placeholder": "Hand-written for F-05; replace with a response recorded from a rehearsal run in F-10.",
+    "selection": {
+      "kind": "TOOL_CALLS",
+      "calls": [
+        {
+          "tool": "listUninvoicedReceipts",
+          "input": {}
+        }
+      ]
+    }
+  },
+  {
+    "consumer": "ACCRUALS",
+    "stepSeqNo": 2,
+    "callNo": 2,
+    "placeholder": "Hand-written for F-05; replace with a response recorded from a rehearsal run in F-10.",
+    "selection": {
+      "kind": "TOOL_CALLS",
+      "calls": [
+        {
+          "tool": "buildAccrualEntry",
+          "input": {
+            "materialDocument": "5000002001"
+          }
+        },
+        {
+          "tool": "buildAccrualEntry",
+          "input": {
+            "materialDocument": "5000002002"
+          }
+        },
+        {
+          "tool": "buildAccrualEntry",
+          "input": {
+            "materialDocument": "5000002003"
+          }
+        },
+        {
+          "tool": "buildAccrualEntry",
+          "input": {
+            "materialDocument": "5000002004"
+          }
+        },
+        {
+          "tool": "buildAccrualEntry",
+          "input": {
+            "materialDocument": "5000002005"
+          }
+        },
+        {
+          "tool": "buildAccrualEntry",
+          "input": {
+            "materialDocument": "5000002006"
+          }
+        },
+        {
+          "tool": "buildAccrualEntry",
+          "input": {
+            "materialDocument": "5000002007"
+          }
+        },
+        {
+          "tool": "buildAccrualEntry",
+          "input": {
+            "materialDocument": "5000002008"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "consumer": "ACCRUALS",
+    "stepSeqNo": 2,
+    "callNo": 3,
+    "placeholder": "Hand-written for F-05; replace with a response recorded from a rehearsal run in F-10.",
+    "selection": {
+      "kind": "TOOL_CALLS",
+      "calls": [
+        {
+          "tool": "requestPosting",
+          "input": {
+            "materialDocument": "5000002001"
+          }
+        },
+        {
+          "tool": "requestPosting",
+          "input": {
+            "materialDocument": "5000002002"
+          }
+        },
+        {
+          "tool": "requestPosting",
+          "input": {
+            "materialDocument": "5000002003"
+          }
+        },
+        {
+          "tool": "requestPosting",
+          "input": {
+            "materialDocument": "5000002004"
+          }
+        },
+        {
+          "tool": "requestPosting",
+          "input": {
+            "materialDocument": "5000002005"
+          }
+        },
+        {
+          "tool": "requestPosting",
+          "input": {
+            "materialDocument": "5000002006"
+          }
+        },
+        {
+          "tool": "requestPosting",
+          "input": {
+            "materialDocument": "5000002007"
+          }
+        },
+        {
+          "tool": "requestPosting",
+          "input": {
+            "materialDocument": "5000002008"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "consumer": "ACCRUALS",
+    "stepSeqNo": 2,
+    "callNo": 4,
+    "placeholder": "Hand-written for F-05; replace with a response recorded from a rehearsal run in F-10.",
+    "selection": {
+      "kind": "FINAL"
+    }
+  }
+]

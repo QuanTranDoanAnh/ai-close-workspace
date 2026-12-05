@@ -14,6 +14,7 @@ import type { TextRef } from '../policy/permission-check';
 import type { Row } from './records';
 import { amountText, inTransaction, readAgent, readProposal, readRun, readTechnicalUsers } from './records';
 import { applyKeyFigureEvent } from './run-figures';
+import { refreshRunStatus } from './run-state';
 import { requestError } from './texts';
 import type { TraceAction } from './trace-writer';
 import { writeTraceEvent } from './trace-writer';
@@ -103,6 +104,7 @@ async function change(proposal: Proposal, now: string, update: StatusChange): Pr
       await writeTraceEvent({ runId, occurredAt: now, ...update.event });
     }
     await applyKeyFigureEvent(runId, update.figure);
+    await refreshRunStatus(runId);
     return true;
   });
 }

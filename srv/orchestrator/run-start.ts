@@ -1,0 +1,135 @@
+/**
+ * Start of a close run (architecture 5.2, 7.1, 9; F-05 decisions 1 and 9): stores the run, its five plan steps and
+ * START_RUN in one transaction, returns, and runs steps 1 and 2 together in the background.
+ *
+ * The background work starts with setImmediate, not cds.spawn: cds.spawn runs its job inside one root transaction,
+ * which would hold the single connection of in-memory SQLite for the whole step while every write of the step opens
+ * its own root transaction. Here each database access is a short root transaction of its own (inTransaction).
+ */
+import cds from '@sap/cds';
+import { bindModelPort, defaultModelAdapters } from '../adapters/model/index';
+import type { ModelAdapters } from '../adapters/model/index';
+import { bindPorts } from '../adapters/index';
+import type { PortMode, Ports } from '../adapters/index';
+import { countBlockers } from '../impact/key-figures';
+import { snapshotForController } from '../policy/permission-check';
+import type { ModelPort } from '../ports/model.port';
+import { PLAN_TEMPLATE } from './plan-template';
+import { inTransaction, readSetting } from './records';
+import { applyKeyFigureEvent } from './run-figures';
+import { refreshRunStatus } from './run-state';
+import { runAgentStep } from './step-runner';
+import { renderText, requestError } from './texts';
+import { writeTraceEvent } from './trace-writer';
+
+const LOG = cds.log('orchestrator');
+
+export interface StartInput {
+  companyCode: string;
+  fiscalPeriod: string;
+  goalText: string;
+  user: { id: string; companyCodes: string[] };
+}
+
+/** Test seams: other model adapters (AC-9, AC-14), other tool ports for the agents (AC-27, AC-30), a fixed clock. */
+export interface StartOptions {
+  modelAdapters?: ModelAdapters;
+  /** Replaces only the agents' tool ports; blocker counts and posting requests keep bindPorts(run.mode). */
+  ports?: Partial<Ports>;
+  now?: () => string;
+}
+
+function systemNow(): string {
+  return new Date().toISOString();
+}
+
+async function openClosingTasks(mode: PortMode, input: StartInput): Promise<number> {
+  const tasks = await bindPorts(mode).closingTasks.listClosingTasks(input.companyCode, input.fiscalPeriod);
+  return tasks.filter((task) => task.isOpen).length;
+}
+
+/** Stores run, plan and START_RUN, then sets the run RUNNING (one transaction). */
+function createRun(input: StartInput, now: string): Promise<string> {
+  return inTransaction(async () => {
+    const ID = cds.utils.uuid();
+    const mode: PortMode = (await readSetting('MODE')) === 'LIVE' ? 'LIVE' : 'SIMULATED';
+    const blockers = countBlockers({ pendingProposals: 0, openHandoffs: 0, openClosingTasks: await openClosingTasks(mode, input) });
+    const title = renderText({ key: 'run.title', args: [input.fiscalPeriod, input.companyCode] });
+    await cds.run(
+      cds.ql.INSERT.into('closeworkspace.Runs').entries({
+        ID,
+        title,
+        goalText: input.goalText,
+        scenario: 'CLOSE_STATUS',
+        companyCode: input.companyCode,
+        fiscalPeriod: input.fiscalPeriod,
+        mode,
+        status: 'PLANNING',
+        startedBy: input.user.id,
+        authSnapshot: snapshotForController(input.user.id, input.user.companyCodes),
+        blockersAtStart: blockers,
+        blockersNow: blockers,
+      }),
+    );
+    await cds.run(
+      cds.ql.INSERT.into('closeworkspace.PlanSteps').entries(
+        PLAN_TEMPLATE.map((step) => ({
+          ID: cds.utils.uuid(),
+          run_ID: ID,
+          seqNo: step.seqNo,
+          title: renderText({ key: step.titleKey, args: [] }),
+          agent_code: step.agentCode,
+          status: 'NOT_STARTED',
+        })),
+      ),
+    );
+    await writeTraceEvent({
+      runId: ID,
+      occurredAt: now,
+      actor: input.user.id,
+      actorType: 'HUMAN',
+      actionName: 'START_RUN',
+      text: { key: 'trace.startRun', args: [title] },
+    });
+    await cds.run(cds.ql.UPDATE.entity('closeworkspace.Runs').set({ status: 'RUNNING' }).where({ ID }));
+    await applyKeyFigureEvent(ID, 'STATE_CHANGED');
+    return ID;
+  });
+}
+
+/** Runs the steps that start with the run together; a failed step does not stop the others (decision 5). */
+async function runStartingSteps(runId: string, model: ModelPort, options: StartOptions, now: () => string): Promise<void> {
+  const steps = PLAN_TEMPLATE.filter((step) => step.startsAtRunStart);
+  const results = await Promise.allSettled(
+    steps.map((step) => runAgentStep({ runId, seqNo: step.seqNo, model, ports: options.ports, now })),
+  );
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      LOG.error(`a step of run ${runId} could not be recorded:`, result.reason);
+    }
+  }
+  await inTransaction(() => refreshRunStatus(runId));
+}
+
+/**
+ * Starts a close run. Refused with 400 unless setting SCRIPTED is exactly 'true' (decision 9); nothing is written then.
+ * Returns once run and plan are stored; `settled` resolves after steps 1 and 2 have ended and never rejects.
+ */
+export async function startRun(input: StartInput, options: StartOptions = {}): Promise<{ runId: string; settled: Promise<void> }> {
+  const now = options.now ?? systemNow;
+  const scripted = await inTransaction(() => readSetting('SCRIPTED'));
+  if (scripted !== 'true') {
+    throw requestError(400, { key: 'setting.scriptedRequired', args: [] });
+  }
+  const model = bindModelPort(true, options.modelAdapters ?? defaultModelAdapters());
+  const runId = await createRun(input, now());
+  const settled = new Promise<void>((resolve) => {
+    setImmediate(() => {
+      runStartingSteps(runId, model, options, now).then(resolve, (error: unknown) => {
+        LOG.error(`the agent work of run ${runId} ended with an error:`, error);
+        resolve();
+      });
+    });
+  });
+  return { runId, settled };
+}
