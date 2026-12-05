@@ -107,11 +107,12 @@ export default class App extends BaseController {
       return;
     }
     this.selectedRunId = runId;
+    this.setRunBusy(true);
     this.setViewProperty('hasRun', true);
     this.getSplitter().bindElement({
       path: `/Runs(${runId})`,
       events: {
-        dataRequested: () => this.setViewProperty('runBusy', true),
+        dataRequested: () => this.setRunBusy(true),
         dataReceived: (event: Event<DataReceivedParameters>) => this.onRunDataReceived(event),
       },
     });
@@ -120,7 +121,7 @@ export default class App extends BaseController {
   }
 
   private onRunDataReceived(event: Event<DataReceivedParameters>): void {
-    this.setViewProperty('runBusy', false);
+    this.setRunBusy(false);
     const error = event.getParameter('error');
     if (error) {
       if (error.status === HTTP_NOT_FOUND) {
@@ -138,8 +139,7 @@ export default class App extends BaseController {
     this.selectedRunId = undefined;
     this.shouldFocusWorkspace = false;
     this.setViewProperty('hasRun', false);
-    this.setViewProperty('runBusy', false);
-    this.setViewProperty('messagesBusy', false);
+    this.setRunBusy(false);
     this.getSplitter().unbindElement();
     this.getHistoryList().removeSelections(true);
     this.poller.selectRun(undefined);
@@ -207,6 +207,15 @@ export default class App extends BaseController {
         () => this.setViewProperty('settingMode', undefined),
       )
       .finally(() => binding.destroy());
+  }
+
+  /**
+   * The messages arrive in the run's own request (autoExpandSelect), so the message list fires no request events of
+   * its own; the Workspace and the Conversation are busy together until the run context has its data (FD-10, FE-15).
+   */
+  private setRunBusy(isBusy: boolean): void {
+    this.setViewProperty('runBusy', isBusy);
+    this.setViewProperty('messagesBusy', isBusy);
   }
 
   private setViewProperty(name: string, value: unknown): void {
