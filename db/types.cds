@@ -108,6 +108,12 @@ type TraceAction : String(30) enum {
   REVERSED;
   REOPENED;
   PERMISSION_DENIED;
+  TOOL_CALL;
+}
+
+type TraceOutcome : String(20) enum {
+  SUCCEEDED;
+  FAILED;
 }
 
 type AgentCode : String(30) enum {

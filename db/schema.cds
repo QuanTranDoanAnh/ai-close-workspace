@@ -19,6 +19,7 @@ using {
   closeworkspace.SettingCode,
   closeworkspace.SignalStatus,
   closeworkspace.TraceAction,
+  closeworkspace.TraceOutcome,
 } from './types';
 
 entity Runs : cuid, managed {
@@ -153,6 +154,7 @@ entity TraceEvents : cuid, managed {
   text            : String(300);
   reference       : String(40);
   sourceReference : String(40);
+  outcome         : TraceOutcome;
 }
 
 entity Agents {
