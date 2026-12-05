@@ -15,7 +15,7 @@ The mapping of intents to work packages (WP) is a proposal derived from the buil
 | F-03 | Ports and simulated adapters, mock bank service | Must | Done | F-02 | Architecture 5.6, AD decisions on ports; WP1 |
 | F-04 | Policy engine, impact calculator, trace writer, proposal lifecycle | Must | Done | F-03 | Intent 10 (R1 to R3, R5, R6, R9, R10, R13); architecture 5.2, 7; WP2 |
 | F-05 | Orchestrator, model port, replay adapter for scripted mode | Must | Done | F-04 | Architecture 5.2, 5.4; R4, R7, R8; WP3 |
-| F-06 | Close Workspace app frame: launchpad app, three panes, polling, shared status formatter | Must | Not started | F-02 | Intent 7, 9; architecture 5.1, 6; WP4 |
+| F-06 | Close Workspace app frame: launchpad app, three panes, polling, shared status formatter | Must | Planned | F-02 | Intent 7, 9; architecture 5.1, 6; WP4 |
 | F-10 | Generative AI hub adapter, T3 spike, responses recorded from a live run | Must | Not started | F-05 | Architecture 5.4, AD-15, risk T3; replaces the F-05 placeholder responses and switches scripted token counts to stored values |
 
 ## Intents, minimum storyline first (scenes 1, 2 and 6)
