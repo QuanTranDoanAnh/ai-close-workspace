@@ -37,7 +37,7 @@
     "@eslint/js": "^10.0.1",
     "@sap/cds-dk": "^10.2.1",
     "@sap/eslint-plugin-cds": "^4.2.5",
-    "@sapui5/types": "^1.154.0",
+    "@sapui5/types": "~1.148.13",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.6",
     "@ui5/linter": "^1.23.10",
