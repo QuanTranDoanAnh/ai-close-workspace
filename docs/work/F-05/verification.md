@@ -108,3 +108,64 @@ None.
 
 - `main` does not contain F-04 yet, so `main..HEAD` diffs include F-04. The AC-1 wording ("one line changed, `'outcome'` added") holds as one line. Against `main`, that line also carries F-04's approved `'actionName'`. Against the F-04 tip it carries `'outcome'` only.
 - AC-39 needs task 20 (STATUS row to `Done`). Nothing else is open.
+
+## Verifier
+
+Independent check by `spec-verifier` on 2026-12-05 at `2e93677` (implementation `1ce6144`, tests `364dfce`), branch `feature/20261205_03_orchestrator-and-replay`. Every criterion was checked again against the code and the test bodies, not taken from the table above. F-05-only diffs are taken against the F-04 tip `ef39020`.
+
+Verdict: **PASS**. 38 of 39 criteria met. AC-39 is pending: the STATUS row is set to `Done` by the main session after this verdict. That is not a failure. No blocking finding.
+
+### Gates run by the verifier
+
+| Command | Result line |
+|---|---|
+| `npm test` | `Test Suites: 36 passed, 36 total` / `Tests: 691 passed, 691 total` (122.6 s) |
+| `npm run lint` | all nine steps `pass` (es, format, types, cds, files, fiori, i18n, btp, ui5); `LINT_EXIT=0` |
+| `git diff ef39020 --stat -- tools/lint` | `tools/lint/standards.config.mjs \| 2 +-`; the diff adds `'outcome'` to `enumElements` only (`'actionName'` on the same line is F-04) |
+| `git diff ef39020 -- package.json` | `+ "zod": "^4.6.7"` only; the `[development]` auth block in `git diff main` is F-04 |
+| `git grep -n -E "@sap-ai-sdk\|@langchain\|langchain" -- srv test package.json` | no output (exit 1) |
+| `git grep -n -E "process\.env\|console\." -- srv` | no output |
+| `git log --oneline 364dfce..HEAD -- test` | no output: no test changed after the test commit |
+| `git log ef39020..HEAD --format=%s` | 8 subjects, all `type(scope): lower-case summary`, at most 72 characters (GIT-01). Branch name follows GIT-02. |
+
+### Criteria spot-checked in code (beyond the test names above)
+
+- AC-4, AC-33: srv/orchestrator/run-start.ts:120-123 refuses unless `SCRIPTED === 'true'` before anything is written. :52-97 writes run, five steps, `START_RUN` (`HUMAN`) and `RUNNING` in one transaction. :126-133 runs the steps after `setImmediate`, so the start returns before any step ends.
+- AC-15 to AC-22: srv/orchestrator/agent-loop.ts:132-161. The order per call is validate (zod strict), permission (`denial`, skipped only for `IN_REQUEST`, where the F-04 `requestPosting` checks), execute, output validation, `TOOL_CALL SUCCEEDED`, then activity. Any failure returns at once (:210-214), so the rest of the batch is not run. :216 handles the iteration limit and :175-178 the step budget; neither writes a trace event.
+- AC-19, AC-20: srv/orchestrator/model-calls.ts:87-103 times out with an `AbortController` and a timer race. agent-loop.ts:175 uses `min(15 s, remaining budget)`.
+- AC-21, AC-22 (R4): srv/agents/accruals/request-posting.tool.ts:134 and build-accrual-entry.tool.ts:35 are `strictObject({ materialDocument })`, so an extra amount, account or date fails. build-accrual-entry.tool.ts:47-53 refuses a reference that no earlier tool result contained. Entries are built in srv/policy/accrual-entry.ts:324-338, with the posting date from `lastDayOfPeriod` (:307-321).
+- AC-25 (R4, R13): srv/policy/number-check.ts:349-367. srv/orchestrator/model-calls.ts:134-153 sends the placeholder names only (:140-143).
+- AC-12, AC-14: srv/adapters/model/replay.adapter.ts:295-301 looks up by `consumer/step/call` only. A miss rejects with `model.replayMiss`. There is no fallback.
+- Decision 5: srv/policy/run-state.ts:332-346. It is re-evaluated after every step change (srv/orchestrator/step-runner.ts:198, :264) and after every decision (srv/orchestrator/proposal-lifecycle.ts, `refreshRunStatus` added after `applyKeyFigureEvent`).
+- AC-38: test/workspace-service-trace.test.ts runs PATCH and DELETE under `describe.each` for both `WorkspaceService` and `GovernanceService`.
+
+### Behavioural rules (TEST-03)
+
+Tally of `(F-05 AC-n, ...)` test names: R4 29, R6 5, R7 43, R8 5, R9 18, R13 27. Each rule's test asserts its boundary:
+
+- R4: no amount, account or date in the stored file; strict input; unknown reference; leap year 02/2028.
+- R6: re-run after a partial batch, no second document.
+- R7: 15 s per call, 30 s per step, 8 iterations with no 9th call, replay miss, port failure in the middle of a batch.
+- R8: no snapshot, e-mail, run ID, UUID or time stamp in any prompt.
+- R9: 8 checks for a batch of 8, user side with 1710 only, empty snapshot.
+- R13: counts from tool results, phrasing check.
+
+### Architecture and standards
+
+- `srv/policy/run-state.ts`, `accrual-entry.ts` and `number-check.ts` import only `../ports/ledger.port` (type) and `./posting-rules` (type). They use no CAP, no clock, no random numbers and no environment.
+- `srv/ports/*.port.ts` hold types and interfaces only. `ModelCallFailure` is a shape, and the error classes live in the orchestrator and the adapter. `test/ports/ports.test.ts` checks this.
+- Agents import ports, policy, `zod` and their own tools. Neither agents nor adapters import `srv/orchestrator/`; the only mention of the orchestrator in `srv/ports/` is in comments.
+- No AI SDK anywhere. The model is reached through `ModelPort`. The only orchestrator import from `srv/adapters/model/` is the binder in run-start.ts:10-11, as planned.
+- No amount, account, document number or date is taken from model output. Model input is limited to `{}` or a `materialDocument` reference. The model view of tools carries references and texts, never amounts.
+- Every tool call is traced as `TOOL_CALL` with an outcome. Denials are traced as `PERMISSION_DENIED`. `COMPLETE_STEP` is written per finished step.
+- All new texts are i18n keys with `#XMSG`, `#YMSG`, `#XTIT` or `#XFLD` comments (`lint:i18n` passes).
+- Non-negotiables: no SAP or Joule identity in the added code, texts or data. Synthetic data only. No credential files.
+
+### Notes (not blocking)
+
+1. AC-22 test names carry R4 only, although the spec's rule table also lists AC-22 under R7. TEST-03 is still met, because R7 has 43 named tests.
+2. The text `model.replayMiss` (srv/_i18n/i18n.properties) ends with "or run in live mode". Until F-10, live mode refuses to start (decision 9), so the advice cannot be followed yet. Consider rewording it in F-10.
+3. `activity.toolFailed` puts the raw error message into `{1}` (srv/orchestrator/agent-loop.ts:110, step-runner.ts:235). The figure check of AC-34 is asserted on the storyline run only, so a port error message could bring a figure or technical wording into a FAILED entry. The criteria do not ask for more.
+4. Jest prints "A worker process has failed to exit gracefully". The run still passes; this is probably a timer left by the fake-timer suites.
+5. The verifier did not run the plan's open point that `cds build` must copy `srv/adapters/model/storyline-responses.json`, because a local hook blocked the scratch build. It stays open for F-08.
+6. architecture-spec.md v0.5 (commit 88a3ad2) records F-05 decisions 2 to 4, which are documented as answers of the user in spec.md "Decisions". It is a separate docs commit, not part of the implementation.
