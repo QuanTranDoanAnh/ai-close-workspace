@@ -2,6 +2,7 @@
   "name": "closeworkspace-workspace",
   "private": true,
   "devDependencies": {
-    "@ui5/cli": "^4.1.0"
+    "@ui5/cli": "^4.1.0",
+    "ui5-tooling-transpile": "^3.14.1"
   }
 }
