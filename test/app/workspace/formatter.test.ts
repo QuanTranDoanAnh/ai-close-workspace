@@ -177,3 +177,19 @@ describe('shared status formatter: mode, sender and AI notice', () => {
     },
   );
 });
+
+describe('shared formatter: sample data notice (decision 6)', () => {
+  it.each([
+    ['SIMULATED', 'SIMULATED', true],
+    ['SIMULATED', 'LIVE', true],
+    ['SIMULATED', undefined, true],
+    ['LIVE', 'SIMULATED', true],
+    ['LIVE', 'LIVE', false],
+    ['LIVE', undefined, false],
+    [undefined, 'SIMULATED', true],
+    [undefined, 'LIVE', false],
+    [undefined, undefined, false],
+  ] as const)('with setting MODE %s and run mode %s, sampleDataVisible returns %s (F-06 AC-10)', (settingMode, runMode, expected) => {
+    expect(formatter.sampleDataVisible.call(echo, settingMode, runMode)).toBe(expected);
+  });
+});
