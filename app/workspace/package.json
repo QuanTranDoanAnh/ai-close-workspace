@@ -1,5 +1,6 @@
 {
   "name": "closeworkspace-workspace",
+  "version": "0.1.0",
   "private": true,
   "devDependencies": {
     "@sap-ux/preview-middleware": "^1.2.54",

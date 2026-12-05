@@ -60,7 +60,7 @@ describe('WorkspaceService projections and seed (F-02)', () => {
     expect(status).not.toBe(404);
   });
 
-  it('lists exactly the entity sets of the contract in $metadata (F-02 AC-9)', async () => {
+  it('lists exactly the entity sets of the contract in $metadata (F-02 AC-9, F-06 AC-31)', async () => {
     const response = await GET('/odata/v4/workspace/$metadata', alice);
     expect(entitySets(response.data)).toEqual(
       [
@@ -76,6 +76,7 @@ describe('WorkspaceService projections and seed (F-02)', () => {
         'Signals',
         'TraceEvents',
         'MappingEntries',
+        'Settings',
       ].sort(),
     );
   });

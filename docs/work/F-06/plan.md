@@ -329,4 +329,51 @@ Commands that prove the work (task 11 fills in the exact output):
 
 ## Tests written
 
-<Filled in by test-author.>
+Written by test-author on 2026-12-05 (tasks 1 to 3). Run: `npx jest test/app test/workspace-service-frame.test.ts test/workspace-service.test.ts`. Result before implementation: 4 suites failed; 39 tests failed, 22 passed, 61 counted (the two `test/app` suites do not compile, so their 128 tests are not counted).
+
+| File | Tests | Criteria | Current result |
+|---|---|---|---|
+| `test/helpers/status-vocabulary.ts` | helper | AC-28, AC-30 | Plain data: the 10 vocabulary entries (key, 9.2 text, state, icon), the 24-row status mapping of the spec, `ENTITY_OF_KIND`, `stateToCriticality` (None 0, Error 1, Warning 2, Success 3, Information 5). Imports neither the app nor CAP. |
+| `test/app/workspace/formatter.test.ts` | 90 | AC-28, AC-29, AC-15, AC-17 | Fails: suite does not compile, TS2307 `Cannot find module '../../../app/workspace/webapp/model/formatter'`. Type-checked clean against the plan's signatures in a scratch copy. |
+| `test/app/workspace/change-poller.test.ts` | 38 | AC-21 to AC-27, decisions 9 and 10 | Fails: suite does not compile, TS2307 `Cannot find module '../../../app/workspace/webapp/model/ChangePoller'`. All 38 passed against a throwaway reference implementation of the plan's contract in the scratchpad (not in the repository). |
+| `test/workspace-service-frame.test.ts` | 46 | AC-14, AC-15, AC-16, AC-17, AC-19, AC-22, AC-23, AC-30, AC-31 | 38 fail: 400 `Property "statusCriticality" does not exist`, 404 `Invalid resource path "WorkspaceService.Settings"`, missing `Core.Computed`. 8 pass already (existing data and contract, see below). |
+| `test/workspace-service.test.ts` | 1 changed | AC-2, AC-31 | Fails: entity set `Settings` missing from `$metadata`. Name gained `F-06 AC-31`. |
+
+Formatter (`formatter.test.ts`):
+
+- `maps $kind $code to $key, state $state, icon $icon (F-06 AC-28, R13)`: 24 rows, every code of the spec table, through an echoing `TextSource`.
+- `maps proposal REVERSED to "Reversed" in the None state without an icon`, `maps proposal APPROVED to "In progress"`, `maps run PLANNING and RUNNING both to "In progress"`, `gives undefined for an unknown code (R13)`, `... for an empty code`, `... for a code of another kind: scheduled-check ACTIVE`, `returns the text the text source gives for the key, not a literal (I18N-02)`: AC-28.
+- `defines %s exactly once in the app i18n file`, `puts a text-type comment above %s`, `gives %s the 9.2 wording "%s"`: 10 keys each, AC-28, I18N-02.
+- `runStatusText / runStatusState / runStatusIcon gives %s ...` (5 run codes each) and `runStatusState returns only None, Information, Warning, Success or Error`: AC-29, AC-15.
+- `modeText gives SIMULATED the key mode.simulated`, `modeText gives LIVE the key mode.live`, `defines mode.simulated as "Simulated" with a text-type comment`, `senderText gives USER / ASSISTANT ...`: AC-15.
+- `aiNoticeText gives an ASSISTANT message the AI notice key aiNotice.text`, `... a USER message no AI notice`, `... a SIGNAL message no AI notice`: AC-17.
+- `defines %s once with a text-type comment and a non-empty text` for `mode.simulated`, `mode.live`, `sender.user`, `sender.assistant`, `aiNotice.text`: AC-15, AC-17.
+
+Poller (`change-poller.test.ts`, Jest fake timers, recording port double):
+
+- AC-21: `reads the counter every 2,000 ms and refreshes History every 10,000 ms` (constants), `reads the counter of the selected run 9 to 11 times in 20 seconds`, `reads only the selected run`, `does not refresh the panes while the counter stays the same for 20 seconds`, `takes the first read after a selection as baseline without refreshing`.
+- AC-22: `refreshes the run once within 2,000 ms of a counter change`, `refreshes only once per change while the new value stays`, `refreshes again on a second change`.
+- AC-23: `refreshes History at least once within 12 seconds of the start`, `refreshes History 3 times in 30 seconds with a run selected`, `never refreshes the run pane because of the History refresh`.
+- AC-24: `makes no counter read for the old run after a switch`, `reads the counter of the new run after a switch`, `does not refresh the new run because its counter differs from the old run`, `makes no counter read in 30 seconds after the selection is removed`, `keeps refreshing History 3 times in 30 seconds after the selection is removed`, `makes no counter read while no run was ever selected`, `makes no read at all after destroy`.
+- AC-25, R7: `shows the stopped message exactly once after a failed counter read`, `reports that it is stopped ...`, `sends no counter read and no History refresh in the 20 seconds after a failed read`, `does not show the message a second time while stopped`, `keeps the pane content: no run refresh after a failed read`, `stops all polling and shows the message once after a failed History refresh` (decision 10).
+- AC-26: `reads the counter at once on retry`, `refreshes the run once on retry when the counter changed during the outage`, `does not refresh the run on retry when the counter did not change`, `continues the counter reads every 2,000 ms after a successful retry`, `continues the History refresh every 10,000 ms after a successful retry`, `is no longer stopped after a successful retry`, `refreshes History at once on retry when no run is selected`.
+- AC-27, R7: `makes exactly one read on retry and no further read afterwards`, `shows the stopped message once more, two in total`, `stays stopped and sends no History refresh`, `keeps the pane content: no run refresh after a failed retry`.
+- Decision 9: `stays stopped with no read for 20 seconds (AC-25)`, `resumes the counter reads when a run is selected afterwards (AC-24)`, `resumes the History refresh when a run is selected afterwards (AC-24)`.
+
+Service (`workspace-service-frame.test.ts`, `cds.test`, user `controller`):
+
+- AC-30: `delivers for %s %s the criticality %i of the formatter state` (24 rows, one inserted row per code, deleted after each test), `returns the September run as COMPLETED with criticality 3, Positive`, `marks statusCriticality of %s as Core.Computed in $metadata` (5 entities), `answers PATCH of statusCriticality with 4xx and keeps the criticality 3`.
+- AC-31: `returns MODE with value SIMULATED`, `answers PATCH on MODE with a 4xx other than 404 and keeps the value`, `answers DELETE on MODE ...`, `answers AUTO_POST_LIMIT with 404 while MODE is readable`, `lists exactly one setting, MODE`.
+- AC-14: `lists the September run above the August run, newest first` (passes already), `gives both seeded runs status COMPLETED with criticality 3, Positive`.
+- AC-15, AC-17: `returns the September header: title, 1010, 09/2026, SIMULATED, COMPLETED` (passes already), `returns the three September messages in order with roles USER, ASSISTANT, ASSISTANT` (passes already).
+- AC-16: `returns the August header with period 08/2026`, `returns the first August message` (both pass already).
+- AC-19: `answers an unknown run ID with 404` (passes already).
+- AC-22, AC-23 (storyline replay through the F-05 `startRun`): `lists the new run first, above the September run` (passes already), `raises the changeCounter of the run while its agents work` (passes already), `gives the run at WAITING_FOR_DECISION the criticality 2, Critical`.
+
+The 8 tests that pass now pin data and behaviour the frame reads but this item does not change (seed, order, 404, counter); they guard against regressions by tasks 5 and 9.
+
+Notes for the implementers:
+
+- The service criticality test compares against the vocabulary in `test/helpers/status-vocabulary.ts`, not against `presentStatus` directly, so the service suite does not depend on the UI module. The formatter suite asserts the same vocabulary, so service criticality equals the formatter state by transitivity (AC-30).
+- The poller tests assume, as the plan states, no History refresh at `start()` itself (first one after 10,000 ms), and that `retry()` with a run selected reads only the counter at once and restarts the History interval from the retry.
+- Manual (task 12): AC-29 grep, and the on-screen parts of AC-14, AC-15, AC-17, AC-22, AC-23 to AC-27 (message box, panes keep content).
