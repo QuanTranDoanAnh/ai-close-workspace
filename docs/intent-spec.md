@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document type | Intent specification |
-| Version | 0.4 (draft for review) |
+| Version | 0.5 (draft for review) |
 | Date | 22 November 2026 |
 | Owner | [Owner name] |
 | Companion document | Technical Solution Architecture Specification, `autonomous-finance-demo-architecture-spec.md`, version 0.4 |
@@ -13,6 +13,7 @@
 
 | Version | Change |
 |---|---|
+| 0.5 | Status vocabulary (9.2): new status "Reversed" (Neutral) for decided proposals that were reversed (F-06 decision 1). |
 | 0.4 | The demonstration is now three SAP Fiori apps on one launchpad: Close Workspace, Agent Governance and Demo Administration (section 7.1). INT-10, INT-15 and INT-16 and scene 6 adjusted to this. New design rule FD-18, Fiori elements first. Technology constraint added: TypeScript on Node.js and SAPUI5. |
 | 0.3 | SAP Fiori made the mandatory design style: new section 9 with design rules FD-01 to FD-17, a status vocabulary, AI content rules and a compliance gate. New goal G10. Pane layout rule changed to the Fiori responsive splitter. Sections 9 to 18 of version 0.2 are now sections 10 to 19. |
 | 0.2 | User interface restructured into three panes: History, Workspace and Conversation (new section 7). INT-01 moved into the conversation. New intents INT-11 to INT-16. New rules R9 to R13. New scene 5 for a sensed event, so the governance scene is now scene 6. KPI changed from days to close to touchless rate and blockers. Seed data extended for scenes 4 and 5. Priorities added to every intent. |
@@ -289,6 +290,7 @@ The audience can see at any time what is prototype and what is SAP standard.
 | Handed over | Information | Plan steps, handoffs |
 | Ready to run | Information | Plan step 5 |
 | Rejected, returned to agent | Negative | Decided proposals, plan steps |
+| Reversed | Neutral | Decided proposals that were reversed |
 | Failed | Negative | Agent actions, scheduled checks |
 | Not started | Neutral | Plan steps |
 
