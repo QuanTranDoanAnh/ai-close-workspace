@@ -4,7 +4,7 @@ Reviewer: fiori-reviewer agent, 2026-12-05. Scope: `git diff main...HEAD -- app`
 
 **Limit of this review.** The `ui5` and `fiori` MCP servers did not connect in this session. No guideline article could be opened. Where a verdict depends on guideline text or a control API, the item says "needs a person" and names the article. None of those items is marked met.
 
-**Verdict: PASS.** No FD or FE rule is broken by what the code shows. There are 4 non-blocking findings. Finding N1 is a gap against intent 11 and spec AC-9, not against an FD or FE rule, and should be decided before F-06 is set to Done.
+**Verdict (round 1, 3de7876): PASS.** No FD or FE rule is broken by what the code shows. There are 4 non-blocking findings. **Current verdict: see "Round 2" at the end of this file (140ef19): PASS.**
 
 ## Automated checks
 
@@ -110,3 +110,74 @@ Wording and capitalisation follow the UI text guidelines as far as code shows. "
 13. **AC-25 to AC-27:** see the polling-stopped box on screen: wording, only one box at a time, Retry behaviour.
 14. **N4 / FD-13:** approve the texts without a source, including `appDescription` on the tile.
 15. **FE-01:** confirm 1.148 is the current long-term maintenance version and that the guideline version matches it.
+
+---
+
+# Round 2: re-review after fix rounds 1 and 2 (HEAD 140ef19)
+
+Reviewer: fiori-reviewer agent, 2026-12-05. Scope: `git diff 3de7876..HEAD -- app` (commits 8bf2b79, 140ef19): `controller/App.controller.ts`, `i18n/i18n.properties`, `view/App.view.xml`, `test/integration/FrameJourney.ts`, `test/integration/pages/App.ts`. Plan fix-round decisions 7 and 8. Screenshots viewed: `ac07-width-1440-run.png`, `ac13-fix2-select-august-busy.png`, `n3-fix2-run-without-messages.png`, `ac25-polling-stopped-box.png`. The `ui5` and `fiori` MCP servers were still not connected, so no guideline article could be opened.
+
+**Verdict: PASS.** No changed line breaks an FD or FE rule. N2 and N3 are resolved. N1(a) and N1(b) are resolved in code by decision 7. N1b and N4 stay open. Three new non-blocking notes (N5 to N7).
+
+## Automated checks (round 2)
+
+| Command | Result |
+|---|---|
+| `npm run lint:fiori` | `check-fiori: 0 error(s), 0 warning(s)`, exit 0 |
+| `npm run lint:ui5` | `UI5 linter report: Success! No findings detected.`, exit 0 |
+| `npm run lint:i18n` | `check-i18n: 0 error(s), 0 warning(s)`, exit 0 |
+
+## Rule table (changed rules only)
+
+Paths are relative to `app/workspace/webapp/`. Rules not listed keep their round 1 verdict.
+
+| Rule | Verdict | Evidence |
+|---|---|---|
+| FD-02 / FE-02 Standard controls | met | The new elements are `sap.m.MessageStrip`, `sap.m.VBox` and `sap.ui.layout.SplitterLayoutData` (`view/App.view.xml:14-21`, `:57-59`, `:101-130`, `:135-142`). |
+| FD-03 / FE-04 No custom styling | met | Only the standard margin classes `sapUiTinyMargin` (`App.view.xml:20`, `:141`) and `sapUiTinyMarginBottom` (`:108`, `:116`). There is no CSS file. |
+| FD-05 / FE-11 Splitter, main area | met in code; needs a person on screen | `SplitterLayoutData size="auto" minSize="320"` on the Workspace pane (`App.view.xml:58`). `verification.md` AC-8 shows the Workspace held at 320 px by mouse and keyboard, and side panes collapsing to give it the space. Whether 320 px is the right minimum needs the "Responsive Splitter" article. |
+| FD-15 / FE-20 Responsive | met in code; needs a person on screen | `requiredParentWidth` and `demandPane` are unchanged (`App.view.xml:12`, `:56`, `:133`). With `minSize` 320 the paging still matches AC-7 (verification AC-8, T7 re-check). |
+| FD-08 / FE-13 Actions (polling box) | met; N2 resolved | `actions: [RETRY, CLOSE]`, `emphasizedAction: RETRY` (`controller/App.controller.ts:186-187`). One emphasised action, Close last. `ac25-polling-stopped-box.png` shows Retry (emphasised) then Close. Close leaves polling stopped (verification AC-27). |
+| FD-09 / FE-14 Messages | met (pattern); needs a person (Message Box article) | Text unchanged: what happened and what to do. Whether Retry plus Close is the order and set the "Message Box" article wants still needs a person. |
+| FD-10 / FE-15 Busy | met; see N6, N7 | `setRunBusy` sets `runBusy` and `messagesBusy` together (`App.controller.ts:216-219`). It is called on selection (`:110`), on `dataRequested` (`:115`), on `dataReceived` (`:124`) and on clearing (`:142`). The Workspace `DynamicPage` and the Conversation `Page` bind `busy` to them (`App.view.xml:60`, `:134`). `busyIndicatorDelay` keeps the control default. `ac13-fix2-select-august-busy.png` shows both panes busy. |
+| FD-10 / FE-15 Empty states | met; N3 resolved | The Conversation `noData` switches title and text on `view>/hasRun` (`App.view.xml:156-157`) and is hidden while busy (`:159`), so "No messages yet" is never shown during a load. `n3-fix2-run-without-messages.png` shows "No messages yet / Messages of this run appear here." The Workspace empty message is unchanged (`:122-129`). |
+| FD-13 / FE-18 Texts | met (keys, types); wording needs a person (N4) | New keys `conversation.noMessagesTitle` `#XTIT` and `conversation.noMessagesText` `#YMSG` (`i18n/i18n.properties:27-31`). Title in sentence case, as with the other `IllustratedMessage` titles; the text is a full sentence. No literal in the view: the expression binding only chooses between two i18n keys. |
+| FD-11 / FE-16 AI notice | unchanged | Not touched in this round. Round 1 items stay open (walkthrough 2). |
+| FD-14 / FE-19 Accessibility | met in code; needs a person | Focus still moves to `workspaceDynamicPageTitle` after data arrive (`App.controller.ts:130-133`). The three prototype strips use the same text, so a screen reader reads it once per pane; see N5. |
+| Intent 11 Honesty / AC-9 (notices on every screen) | met in code; N1 resolved | The prototype notice is on the History page (`App.view.xml:14-21`), at the top of the Workspace content (`:102-109`) and on the Conversation page (`:135-142`). The sample-data notice is in the Workspace content (`:110-121`). None are in the collapsible header any more, and none has a close button. The OPA5 journey checks each strip in its container (`test/integration/FrameJourney.ts`, `pages/App.ts` `isInside`). Verification AC-7 reads the strip text from each paged screen at 360 px. |
+| FD-17 Deviation log | met | `docs/fiori-deviations.md` still has no rows. |
+
+## Blocking findings (round 2)
+
+None.
+
+## Status of round 1 findings
+
+- **N1 (notices on every screen):** resolved by decision 7 (see the rule table). The placement against the "Message Strip" and "Dynamic Page Layout" articles still needs a person; see N5.
+- **N1b (SAP logo in the local sandbox shell):** open. `ac07-width-1440-run.png` still shows it. The app does not cause it. The F-08 site must set its own logo.
+- **N2 (no Close in the polling box):** resolved (`App.controller.ts:186`).
+- **N3 (wrong Conversation empty text for a run without messages):** resolved (`App.view.xml:156-159`, `i18n.properties:27-31`).
+- **N4 (texts without a source):** open. Add `conversation.noMessagesTitle` and `conversation.noMessagesText` to the list for wording approval.
+
+## New non-blocking notes
+
+**N5 Three identical prototype notices side by side at L and XL widths (FD-01; needs the "Message Strip" article).**
+At 1024 px and wider, two or three panes are visible at once. Each shows "Partner concept prototype. Not an SAP product." (`ac07-width-1440-run.png`: three strips in one row). This is what decision 7 chose, so that each paged screen below 1024 px carries the notice. It breaks no FD or FE rule. A person should judge the repetition against the Message Strip guideline, which describes strips as tied to the content they describe. One option the user may consider: bind the visibility of the History and Conversation strips to whether the pane is shown as its own page. The Responsive Splitter does not offer that as a property, so it would need controller logic. Do not change it without a user decision. A screen reader also hears the text up to three times.
+
+**N6 Stale Workspace header while another run loads (FD-10; needs a person).**
+`ac13-fix2-select-august-busy.png`: while August loads, the Workspace title and header still show "Close September 2026 ..." and "Period: 09/2026". Only the content area and the Conversation look busy. `verification.md` AC-13 already records this as open. This is the normal OData V4 binding behaviour and breaks no rule, but a controller could read the old values as the new run during a slow load. The "Busy State" article decides whether the whole `DynamicPage`, including the title, must show as busy.
+
+**N7 Both panes go busy on every change-counter refresh (FD-10; needs a person).**
+The poller's `refreshRun` refreshes the splitter's element binding (`App.controller.ts:54`). That fires `dataRequested`, so `setRunBusy(true)` now makes the Workspace and the Conversation busy together on every refresh, not only on selection (`:115`). With the 1 s default delay this is invisible on a fast service. On a slow one, both panes are covered while the user may be reading. Check this during INT-01, when live changes are frequent. A person should judge against the "Busy State" article whether a background refresh should show a busy indicator at all.
+
+## Manual walkthrough list (round 2)
+
+Round 1 items 3 (N1), 5 (N2), 11 (AC-8) and 12 (AC-13) are covered by verification evidence (AC-7, AC-8, AC-13, AC-25 to AC-27). Each still has one judgement that needs a person, listed below. Items 1, 2, 4, 6 to 10, 14 and 15 of round 1 stay open. Screenshots for item 6 (`ac33-*`) and item 8 (`ac34-horizon-greyscale.png`) now exist, but they were not judged in this review.
+
+16. **N5 / FD-01:** "Message Strip" article. Judge the three repeated prototype strips at 1440 px and the strip placement at the top of each page and of the Workspace content (scrolls with the content, not sticky).
+17. **N6 / N7 / FD-10:** "Busy State" article. Judge the stale header during a run switch and the busy indication on background refresh, with a 3 s delay.
+18. **FD-05:** "Responsive Splitter" article. Confirm 320 px as the Workspace minimum and the behaviour at the minimum (`ac08-fix2-*`).
+19. **FD-09:** "Message Box" article. Confirm Retry (emphasised) plus Close for the polling-stopped error, and dismissing it on touch.
+20. **FD-13:** approve the wording "No messages yet" / "Messages of this run appear here." (with N4).
+21. **AC-33 / FD-04 / FD-15:** repeat the four themes and both densities with the new strips on History and Conversation, the run-without-messages state and the polling box.
+22. **FD-14:** screen-reader pass: the strips read per pane, the busy state announced in both panes, the Retry/Close box.
