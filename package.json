@@ -25,6 +25,7 @@
     "lint:types": "node tools/lint/run-tsc.mjs",
     "lint:selftest": "node tools/lint/selftest.mjs",
     "test": "jest",
+    "test:ui": "ui5-test-runner --start \"cds-tsx serve\" --start-wait-url http://localhost:4004/vn.fsoft.sap.ai.closeworkspace.workspace/test/opaTests.qunit.html --url http://localhost:4004/vn.fsoft.sap.ai.closeworkspace.workspace/test/opaTests.qunit.html --browser-basic-auth-username controller --report-dir gen/ui-test-report",
     "watch": "cds-tsx watch",
     "prepare": "node tools/lint/install-hooks.mjs",
     "bank": "tsx mock-bank/main.ts"
