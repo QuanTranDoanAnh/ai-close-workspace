@@ -81,6 +81,16 @@
     }
   },
   "cds": {
+    "cds-plugin-ui5": {
+      "modules": {
+        "admin": {
+          "configFile": "ui5-not-served-until-int-10.yaml"
+        },
+        "governance": {
+          "configFile": "ui5-not-served-until-int-15.yaml"
+        }
+      }
+    },
     "requires": {
       "bankMock": {
         "kind": "rest",
