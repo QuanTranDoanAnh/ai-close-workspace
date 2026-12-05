@@ -139,6 +139,8 @@ export interface AgentDefinition {
 }
 ```
 
+Correction decided by the orchestrator during task 10 (development standards, SRV-10: `srv/ports/` holds types only, no classes): `ModelCallError` is not a shared class. `srv/ports/model.port.ts` defines the failure shape `ModelCallFailure { text: { key: string; args: string[] } }` and the type `ToolCall { tool; input }` used by `ToolSelection` and `TranscriptEntry`. Adapters and the orchestrator reject with an object of that shape and recognise it by shape (a type guard may live in the orchestrator); `srv/orchestrator/model-calls.ts` may keep a local error class that carries the same `text`. Task 10 also adds `trace.toolCallForSource` next to `trace.toolCall`, so the text with and without a source reference needs no concatenation (I18N-08); `model.iterationLimit`, `model.stepBudget` and `model.timeout` take the limit as `{0}` from `AGENT_LIMITS`.
+
 `ToolError` is a plain error type with a `TextRef`. It may not be a class in `srv/ports/`, so it lives in `srv/agents/tool-error.tool.ts` as a class.
 
 ### Pure layer (`srv/policy/`)
@@ -445,4 +447,212 @@ Commands that prove the work:
 
 ## Tests written
 
-<Filled in by test-author.>
+Written by test-author on 2026-12-05 (tasks 1 to 9). Run: `npx jest test/policy test/adapters/model test/orchestrator test/db test/workspace-service-trace.test.ts`.
+
+Helpers (task 2): `test/helpers/scripted-model.ts` (scripted, throwing and recording ModelPort doubles, storyline selections) and `test/helpers/agent-run.ts` (startTestRun, createPlannedRun, readers, textPattern, fake-clock and log-capture helpers). The plan named `test/helpers/close-run.ts` for startTestRun; it went into a new file because close-run.ts is imported by the F-04 tests, which would stop compiling while srv/orchestrator/run-start.ts does not exist.
+
+Existing tests changed (task 9): `test/db/schema.test.ts` (TraceAction row gains TOOL_CALL, new ENUMS row TraceEvents.outcome, `outcome` in CODE_ELEMENTS, two F-05 AC-37 tests) and `test/db/labels.test.ts` (one F-05 AC-37 test for the outcome label).
+
+Every test file was also type-checked against stubs with the exact signatures of "Contract change" (in a scratch copy, not in the repository): no type error in any test, so the only current failure is the missing module or the missing model element.
+
+Names below are as declared; `it.each` and `describe.each` rows expand at run time (about 270 tests in total).
+
+| File | Test | Criterion | Current result |
+|---|---|---|---|
+| `test/policy/run-state.test.ts` | ends a step with a failed tool call as FAILED | AC-26, R7 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | ends a finished step with one held proposal as NEEDS_DECISION | AC-6, R13 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | ends a finished step without a held proposal as DONE | AC-6, R13 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | waits for a decision while a proposal is pending after steps 1 and 2 | AC-6, R13 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | waits for a decision while a proposal is pending although step 1 failed | AC-27 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | waits for a decision while a proposal is pending and another step is still in progress | AC-27 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | fails the run once nothing is pending and step 1 had failed | AC-28 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | fails the run when step 2 failed, step 1 is done and nothing is pending | AC-26, R7 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | keeps the run RUNNING while an independent step is still in progress next to a failed one | AC-27 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | returns to RUNNING after the approval when nothing is pending and no step failed | AC-7, R13 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | never makes a run with a failed step COMPLETED | AC-28 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | keeps a COMPLETED run COMPLETED | AC-7 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | gives RUNNING for a run without steps and without pending proposals | AC-4 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/run-state.test.ts` | gives the same status for the same input on repeated calls | AC-27 | fails: module srv/policy/run-state missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | gives the last day of period %s as %s | AC-23, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | gives 2026-02-28 for 02/2026, a year without 29 February | AC-23, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | gives 2026-12-31 for 12/2026, the last period of the year | AC-23, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | refuses a period that is not MM/YYYY | AC-23, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | reads the eight seeded receipts of 1010, 10/2026 | AC-24, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | debits 51000000 and credits 21900000 with the unchanged amount of receipt %s | AC-24, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | takes company code, reference, supplier, currency and sources of receipt %s unchanged | AC-24, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | dates receipt %s on 2026-10-31, the last day of the period, not on its receipt date | AC-23, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | dates the entry by the given period: 11/2026 gives 2026-11-30 | AC-23, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | keeps the amount 48200.00 of receipt 4500001008 above the limit unchanged | AC-24, R4 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/accrual-entry.test.ts` | gives the same entry for the same receipt on repeated calls | AC-17, R6 | fails: module srv/policy/accrual-entry missing (TS2307) |
+| `test/policy/number-check.test.ts` | finds formatted amounts as one token each | AC-25, R4 | fails: module srv/policy/number-check missing (TS2307) |
+| `test/policy/number-check.test.ts` | finds no token in a text without digits | AC-25, R4 | fails: module srv/policy/number-check missing (TS2307) |
+| `test/policy/number-check.test.ts` | substitutes the placeholders amount and limit after generation | AC-25, R4, R13 | fails: module srv/policy/number-check missing (TS2307) |
+| `test/policy/number-check.test.ts` | rejects an output with the amount 48,300.00 that is not in the input data | AC-25, R4, R13 | fails: module srv/policy/number-check missing (TS2307) |
+| `test/policy/number-check.test.ts` | rejects an output with the date 2026-11-02 that is not in the input data | AC-25, R4, R13 | fails: module srv/policy/number-check missing (TS2307) |
+| `test/policy/number-check.test.ts` | accepts a figure that is one of the input values | AC-25, R4, R13 | fails: module srv/policy/number-check missing (TS2307) |
+| `test/policy/number-check.test.ts` | accepts a number that the instruction contains | AC-25, R4, R13 | fails: module srv/policy/number-check missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | identifies every stored response by agent, step number and call number | AC-11 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | marks every stored response as a hand-written placeholder to be replaced in F-10 | AC-11 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | holds each key once | AC-11 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | holds exactly the six responses of steps 1 and 2 | AC-11 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | builds all eight entries by material document reference in one batch in accruals call 2 | AC-11, R4 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | requests all eight postings by material document reference in one batch in accruals call 3 | AC-11, R4 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | contains no date | AC-23, R4 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | contains neither %s nor %s, an amount of a seeded receipt | AC-24, R4 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | contains no account or company code %s | AC-24, R4 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | answers accruals call 1 with the stored read of the receipts | AC-11 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | returns the same selection for the same key whatever the transcript holds | AC-12 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | reports 0 input and 0 output tokens | AC-32 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | rejects a key without stored response as a replay miss naming agent, step 2 and call 3 | AC-14, R7 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/adapters/model/replay-adapter.test.ts` | rejects call 5 of the accruals step without falling back to another stored response | AC-14, R7 | fails: srv/adapters/model/replay.adapter and srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | writes one log entry per model call | AC-13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | logs agent, step number, call number and a 64-character hex prompt hash | AC-13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | logs the same hash for the same request twice | AC-13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | logs another hash for another prompt | AC-13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | does not let the key select the hash: the same prompt under another call number gives the same hash | AC-13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | keeps one usage row for the run and consumer ACCRUALS | AC-32 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | counts 3 calls for three answered calls | AC-32 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | counts 0 input and 0 output tokens in scripted mode | AC-32 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | does not count a call that returns no response | AC-32, R7 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | writes no trace event for a model call | AC-32 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | returns "48,200.00 EUR is above 25,000.00 EUR" for the placeholders amount and limit | AC-25, R4, R13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | rejects "48,300.00 EUR is above the limit" as a failed call | AC-25, R4, R13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | rejects "Held on 2026-11-02" as a failed call | AC-25, R4, R13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | sends the placeholder names, never their values, to the model | AC-25, R4 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | writes no trace event for the rejections | AC-25, R13 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | keeps step 1 IN_PROGRESS before 15 seconds have passed | AC-19, R7 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | cancels the call at 15 seconds and ends step 1 FAILED | AC-19, R7 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | makes no second model call after the timeout | AC-19, R7 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | writes one FAILED activity entry with the timeout text | AC-19, R7 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | writes no trace event for the timeout | AC-19, R7 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/model-calls.test.ts` | does not count the timed-out call as model usage | AC-32 | fails: srv/orchestrator/model-calls, step-runner, srv/ports/model.port missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | returns before any agent step has ended | AC-4 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | stores the run with status RUNNING | AC-4 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | stores mode SIMULATED from the setting MODE and scenario CLOSE_STATUS | AC-4 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | stores company code 1010, period 10/2026 and the goal text | AC-4 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | stores startedBy controller | AC-4 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | stores a permission snapshot of controller with company codes 1010 and 1710 | AC-4, R9 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | counts 5 blockers at start and now: 5 of 42 closing tasks open | AC-4 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | writes one START_RUN event by controller with actor type HUMAN and no outcome | AC-4 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | creates exactly five plan steps with seqNo 1 to 5 | AC-5 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | titles the steps Read closing task list, Post accruals, Reconcile intercompany, Match unapplied cash, Summarise close status | AC-5 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | assigns CLOSING_ADVISOR, ACCRUALS, INTERCOMPANY, CASH_MATCHING and no agent to steps 1 to 5 | AC-5 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | is higher after the agent work than when the start returns | AC-35 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | is raised once for each of the 7 automatic postings | AC-35 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | is raised for every step status change and every activity entry: at least 4 step changes and 10 entries | AC-35 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | refuses the start with status 400 | AC-33 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | names the setting SCRIPTED and says to set it to true | AC-33 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/run-start.test.ts` | creates no run, no plan step and no trace event | AC-33 | fails: srv/orchestrator/run-start missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | runs 8 separate permission checks for the 8 posting requests | AC-15, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes 8 TOOL_CALL events SUCCEEDED for the posting requests of the batch | AC-15, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes 7 POSTED and 1 APPROVAL_REQUESTED events by AGENT_ACCR_01 | AC-15, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes every agent event with actor type AGENT | AC-15, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | posts documents 0100000001 to 0100000007 | AC-15, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | counts 4 model calls, one per iteration and not one per tool call | AC-15 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | ends step 2 NEEDS_DECISION with the 48,200.00 EUR proposal pending | AC-15, R13 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | keeps documents 0100000001 and 0100000002 posted | AC-16, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | does not request receipts 4500001004 to 4500001008 | AC-16, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | creates no proposal | AC-16, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes 2 TOOL_CALL events SUCCEEDED and 1 FAILED for the posting requests | AC-16, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes 2 POSTED events and no event for calls 4 to 8 | AC-16, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | ends step 2 FAILED | AC-16, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes exactly one FAILED activity entry, in plain language | AC-16, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | counts postingsAuto 2 | AC-16, R7, R13 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | has exactly 7 documents for the run | AC-17, R6 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | does not post 0100000001 and 0100000002 twice | AC-17, R6 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | has exactly 1 proposal for the run | AC-17, R6 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | counts postingsAuto 7 | AC-17, R6 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | makes no 9th model call | AC-18, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | ends the step FAILED | AC-18, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes a FAILED activity entry naming the limit of 8 | AC-18, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes 8 TOOL_CALL events and no event for the limit | AC-18, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | keeps the step IN_PROGRESS before 30 seconds have passed | AC-20, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | ends the step FAILED when 30 seconds have passed | AC-20, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | calls the model 4 times and starts no call after 30 seconds | AC-20, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes a FAILED activity entry naming the budget of 30 seconds | AC-20, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes no trace event for the budget: only the TOOL_CALL events of the three answered calls | AC-20, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | rejects the tool call by validation with one TOOL_CALL event FAILED | AC-21, R4, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | ends the step FAILED with a plain-language activity entry | AC-21, R4, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | creates no journal line and no proposal | AC-21, R4, R7 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | rejects the call as unknown reference with one TOOL_CALL event FAILED | AC-22, R4 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | names the unknown reference 5000002999 in the FAILED activity entry | AC-22, R4 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | ends the step FAILED | AC-22, R4 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | posts nothing | AC-22, R4 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | denies the read of the receipts before the port is called | AC-29, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes exactly one event by AGENT_ACCR_01: PERMISSION_DENIED with actor type AGENT | AC-29, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes no TOOL_CALL event for the denied call | AC-29, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | writes a FAILED activity entry naming R9 and the user side | AC-29, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | ends the step FAILED and posts nothing | AC-29, R9 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | gives the same steps, documents, proposal and key figures with both models | AC-10 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/agent-loop.test.ts` | gives the outcome of AC-6 for the accruals step: 7 documents and the 48,200.00 EUR proposal | AC-10, R13 | fails: srv/orchestrator/step-runner, replay.adapter, model.port missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | ends step 1 DONE, step 2 NEEDS_DECISION and leaves steps 3, 4 and 5 NOT_STARTED | AC-6, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | posts documents 0100000001 to 0100000007 | AC-6, R1 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | posts every journal line with poster AGENT_ACCR_01 | AC-6, R9 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | holds one PENDING proposal of 48,200.00 EUR with reason OVER_LIMIT, flagged as anomaly | AC-6, R1, R5, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | counts postingsAuto 7, postingsApproved 0 and blockersNow 6 | AC-6, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | leaves the run WAITING_FOR_DECISION | AC-6, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | ends the agent work in under 15 seconds | AC-8 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | never calls the second model adapter registered next to the replay adapter | AC-9 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | posts %s for receipt %s: 51000000 debit and 21900000 credit of %s EUR in 1010 | AC-24, R4 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | dates every journal line 2026-10-31, the last day of period 10/2026 | AC-23, R4 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | sends no permission snapshot and no part of it to the model | AC-31, R8 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | sends no e-mail address to the model | AC-31, R8 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | sends no run ID, idempotency key or other generated key to the model | AC-31, R8 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | sends no time stamp to the model | AC-31, R8 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | sends no person name to the model other than the demo owner names of the seed | AC-31, R8 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | keeps one usage row for CLOSING_ADVISOR with 2 calls and one for ACCRUALS with 4 calls, tokens 0 | AC-32 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes 10 activity entries, each DONE | AC-34, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes 7 posting entries, 1 proposal entry and 1 step result by ACCRUALS | AC-34, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes 1 step result by CLOSING_ADVISOR | AC-34, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | puts no figure into an activity text that is not in the ledger or the run | AC-34, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes START_RUN by controller with actor type HUMAN | AC-36 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes 17 TOOL_CALL events SUCCEEDED by AGENT_ACCR_01: 1 read of receipts, 8 builds, 8 posting requests | AC-36 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes one TOOL_CALL event SUCCEEDED by AGENT_CLOSE_01 for its read of the closing task list | AC-36 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes 7 POSTED and 1 APPROVAL_REQUESTED events by AGENT_ACCR_01 | AC-36 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes COMPLETE_STEP for step 1 by AGENT_CLOSE_01 and for step 2 by AGENT_ACCR_01 | AC-36 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes no TOOL_CALL event FAILED | AC-36 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes no agent event with actor type HUMAN | AC-36 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | sets the outcome on every TOOL_CALL event and leaves it empty on every other event | AC-37 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | posts document 0100000008 | AC-7, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | counts postingsAuto 7 and postingsApproved 1: 8 postings, 7 without a human decision | AC-7, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | sets the run back to RUNNING: nothing pending, no failed step | AC-7, R13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | has no replay miss although the tool results hold other document numbers | AC-12 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | posts documents 0100000009 to 0100000015 for the second run | AC-12 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | holds one PENDING proposal of 48,200.00 EUR in the second run | AC-12 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes one log entry with a hash for each of the 6 model calls | AC-13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | names the agent in each log entry: 2 for CLOSING_ADVISOR and 4 for ACCRUALS | AC-13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | gives the same hashes in both runs | AC-13 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | ends step 2 FAILED | AC-14, R7 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | writes an activity entry stating that no stored response exists for that call | AC-14, R7 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | calls no other model adapter | AC-14, R7 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | makes no posting | AC-14, R7 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | keeps the 9 TOOL_CALL events of calls 1 and 2 and writes no event for the miss | AC-14, R7 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/storyline-run.test.ts` | still ends step 1 DONE | AC-14, R7 | fails: replay.adapter, run-start missing (TS2307) |
+| `test/orchestrator/step-failures.test.ts` | ends step 2 FAILED | AC-26, R7 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | writes a FAILED activity entry that the receipts without invoice could not be read | AC-26, R7 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | writes exactly one event by AGENT_ACCR_01: a TOOL_CALL event FAILED naming the receipts tool | AC-26, R7 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | creates no journal line and no proposal | AC-26, R7 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | makes no further model call for step 2: ACCRUALS usage counts 1 call | AC-26, R7 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | still ends step 1 DONE | AC-26, R7 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | fails the run: nothing pending, one step failed | AC-26, R7 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | ends step 1 FAILED | AC-27 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | writes one TOOL_CALL event FAILED by AGENT_CLOSE_01 and no other event by it | AC-27 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | lets step 2 finish NEEDS_DECISION with the 48,200.00 EUR proposal pending | AC-27 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | posts the 7 accruals of step 2 | AC-27 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | keeps the run WAITING_FOR_DECISION, not FAILED | AC-27 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | approves it as document 0100000008 | AC-28 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | counts postingsApproved 1 | AC-28 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | then fails the run: nothing pending, step 1 failed | AC-28 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | ends steps 1 and 2 FAILED | AC-30, R9 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | makes no port read or write for the agents | AC-30, R9 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | writes one PERMISSION_DENIED event per agent | AC-30, R9 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | writes no TOOL_CALL event | AC-30, R9 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | posts nothing | AC-30, R9 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/orchestrator/step-failures.test.ts` | fails the run | AC-30, R9 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/workspace-service-trace.test.ts` | answers PATCH on a TOOL_CALL event with 4xx and leaves the event unchanged | AC-38 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/workspace-service-trace.test.ts` | answers DELETE on a TOOL_CALL event with 4xx and keeps the event | AC-38 | fails: run-start missing (TS2307, via test/helpers/agent-run.ts) |
+| `test/db/schema.test.ts` | adds TOOL_CALL to TraceAction | AC-37 | fails: TraceAction has no TOOL_CALL, TraceEvents has no outcome |
+| `test/db/schema.test.ts` | types TraceEvents.outcome with the enum TraceOutcome of exactly SUCCEEDED and FAILED | AC-37 | fails: TraceAction has no TOOL_CALL, TraceEvents has no outcome |
+| `test/db/labels.test.ts` | labels TraceEvents.outcome with an i18n key that has an #XFLD comment | AC-37 | fails: TraceEvents.outcome has no label |
+
+Manual checks: none. AC-1, AC-3, AC-39 and the git grep of AC-10 are commands of task 19, not tests.

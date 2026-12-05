@@ -8,34 +8,23 @@ import { bindPorts } from '../adapters/index';
 import type { PortMode } from '../adapters/index';
 import { anomaly, blockersDelta, effectOnResult, parseAccountRanges } from '../impact/impact-calculator';
 import type { LedgerPort } from '../ports/ledger.port';
+import type { PostingRequest, RequestOutcome } from '../ports/posting.port';
 import { formatAmount, fromCents, toCents } from '../policy/amounts';
 import type { BankLineInput } from '../policy/clearing-rules';
 import { decideClearing } from '../policy/clearing-rules';
-import type { AgentAction, AgentGrant, TextRef } from '../policy/permission-check';
-import { checkPermission } from '../policy/permission-check';
+import type { AgentGrant, TextRef } from '../policy/permission-check';
 import type { PostingLine } from '../policy/posting-rules';
 import { affectedCompanyCodes, decidePosting, parseAutoPostLimit } from '../policy/posting-rules';
 import type { Row } from './records';
 import { findHeldProposal, inTransaction, readAgent, readRun, readSetting } from './records';
+import { deniedToolCall } from './permission-gate';
 import { applyKeyFigureEvent } from './run-figures';
 import { renderText, requestError } from './texts';
 import { findAgentEvent, writeTraceEvent } from './trace-writer';
 
-const LOG = cds.log('orchestrator');
+export type { PostingRequest, RequestOutcome } from '../ports/posting.port';
 
-export interface PostingRequest {
-  runId: string;
-  agentCode: string;
-  companyCode: string;
-  postingDate: string;
-  reference: string;
-  currency: string;
-  supplier?: string;
-  title: string;
-  summary: string;
-  sources: { description: string; reference: string }[];
-  lines: PostingLine[];
-}
+const LOG = cds.log('orchestrator');
 
 export interface ClearingRequestInput {
   runId: string;
@@ -45,11 +34,6 @@ export interface ClearingRequestInput {
   title: string;
   summary: string;
 }
-
-export type RequestOutcome =
-  | { kind: 'POSTED' | 'CLEARED'; documentNumber: string; isRepeat: boolean }
-  | { kind: 'HELD'; proposalId: string; isRepeat: boolean }
-  | { kind: 'DENIED'; text: string };
 
 /** What a held request stores as proposal (R5, R13). */
 interface HeldProposal {
@@ -83,32 +67,10 @@ async function callPort(operation: () => Promise<string>): Promise<string> {
   }
 }
 
-/** Checks the permission intersection; a denial writes exactly one PERMISSION_DENIED event (R9). */
-async function denial(input: {
-  run: Row;
-  agent: AgentGrant;
-  action: AgentAction;
-  companyCodes: string[];
-  sourceReference: string;
-  now: string;
-}): Promise<RequestOutcome | undefined> {
-  const { run, agent, action, companyCodes, sourceReference, now } = input;
-  const result = checkPermission({ agent, action, companyCodes, snapshot: run.authSnapshot as string | null | undefined });
-  if (result.allowed) {
-    return undefined;
-  }
-  await inTransaction(() =>
-    writeTraceEvent({
-      runId: String(run.ID),
-      occurredAt: now,
-      actor: agent.technicalUser,
-      actorType: 'AGENT',
-      actionName: 'PERMISSION_DENIED',
-      text: { key: 'trace.permissionDenied', args: [action, companyCodes.join(', '), result.side] },
-      sourceReference,
-    }),
-  );
-  return { kind: 'DENIED', text: renderText(result.text) };
+/** The permission gate of a request: a denial is traced once and returned as DENIED (R9). */
+async function denial(input: Parameters<typeof deniedToolCall>[0]): Promise<RequestOutcome | undefined> {
+  const denied = await deniedToolCall(input);
+  return denied === undefined ? undefined : { kind: 'DENIED', text: denied.text };
 }
 
 /** The stored result of an earlier request with the same run, agent and source reference (R6). */
@@ -120,7 +82,7 @@ async function repeatOf(
 ): Promise<RequestOutcome | undefined> {
   const held = await findHeldProposal(String(run.ID), agent.code, reference);
   if (held) {
-    return { kind: 'HELD', proposalId: String(held.ID), isRepeat: true };
+    return { kind: 'HELD', proposalId: String(held.ID), reasonCode: String(held.reasonCode ?? ''), isRepeat: true };
   }
   const documentNumber = await findAgentEvent({
     runId: String(run.ID),
@@ -164,7 +126,7 @@ async function hold(input: HeldProposal, now: string): Promise<RequestOutcome> {
     });
     await applyKeyFigureEvent(runId, 'STATE_CHANGED');
   });
-  return { kind: 'HELD', proposalId: ID, isRepeat: false };
+  return { kind: 'HELD', proposalId: ID, reasonCode, isRepeat: false };
 }
 
 /** Records an automatic posting or clearing: one event under the agent, one AUTO_POSTED figure (INT-08, R13). */
