@@ -173,8 +173,8 @@ describe('live run on the mock with a rate limit armed at CLOSING_ADVISOR/1/1 (s
     expect([await eventsBy(run.runId, CLOSE_USER), usageRow(await usageOf(run.runId), 'CLOSING_ADVISOR').calls]).toEqual([[], 0]);
   });
 
-  it('does not fall back to the replay adapter and ends the run FAILED (F-11 AC-14, R7)', async () => {
-    expect([run.replayCalls, (await runRow(run.runId)).status]).toEqual([0, 'FAILED']);
+  it('does not fall back to the replay adapter and leaves the run WAITING_FOR_DECISION on the step 2 proposal (F-11 AC-14, R7)', async () => {
+    expect([run.replayCalls, (await runRow(run.runId)).status]).toEqual([0, 'WAITING_FOR_DECISION']);
   });
 });
 
