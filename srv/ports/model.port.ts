@@ -1,6 +1,6 @@
 /**
  * Model port (architecture 5.4; AD-07; F-05 decision 3): the only boundary between the agents and a language model.
- * Types only. The replay adapter answers from stored responses; a live adapter arrives with F-10.
+ * Types only. The replay adapter answers from stored responses; the orchestration adapter reaches a live model (F-10).
  */
 
 /** Values of closeworkspace.ModelUsageConsumer. */

@@ -12,8 +12,8 @@
   ],
   "scripts": {
     "lint": "node tools/lint/run.mjs",
-    "lint:es": "eslint --no-error-on-unmatched-pattern db srv app test mock-bank tools eslint.config.mjs",
-    "lint:es:fix": "eslint --fix --no-error-on-unmatched-pattern db srv app test mock-bank tools eslint.config.mjs",
+    "lint:es": "eslint --no-error-on-unmatched-pattern db srv app test mock-bank mock-model tools eslint.config.mjs",
+    "lint:es:fix": "eslint --fix --no-error-on-unmatched-pattern db srv app test mock-bank mock-model tools eslint.config.mjs",
     "lint:format": "prettier --check --ignore-unknown .",
     "format": "prettier --write --ignore-unknown .",
     "lint:cds": "node tools/lint/check-cds-model.mjs",
@@ -29,7 +29,10 @@
     "serve:ui-test": "cds-tsx serve --port 4044",
     "watch": "cds-tsx watch",
     "prepare": "node tools/lint/install-hooks.mjs",
-    "bank": "tsx mock-bank/main.ts"
+    "bank": "tsx mock-bank/main.ts",
+    "mock-model": "tsx mock-model/main.ts",
+    "watch:mock-model": "cds-tsx watch --profile mock-model",
+    "record:storyline": "tsx srv/orchestrator/record-storyline.ts"
   },
   "devDependencies": {
     "@cap-js/cds-test": "^1.0.2",
@@ -58,6 +61,7 @@
   },
   "dependencies": {
     "@cap-js/hana": "^3.2.0",
+    "@sap-ai-sdk/orchestration": "^2.19.1",
     "@sap/cds": "^10.2.2",
     "@sap/xssec": "^4.16.0",
     "express": "^5.3.0",
@@ -78,8 +82,17 @@
         {
           "tsconfig": "<rootDir>/tsconfig.json"
         }
+      ],
+      "^.+\\.m?js$": [
+        "ts-jest",
+        {
+          "tsconfig": "<rootDir>/tsconfig.jest.json"
+        }
       ]
-    }
+    },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(@sap-ai-sdk|color|color-convert|color-name|color-string)/)"
+    ]
   },
   "cds": {
     "cds-plugin-ui5": {
@@ -106,6 +119,12 @@
           }
         }
       },
+      "generativeAiHub": {
+        "vcap": {
+          "label": "aicore"
+        },
+        "resourceGroup": "default"
+      },
       "[development]": {
         "auth": {
           "kind": "mocked",
@@ -130,6 +149,18 @@
             }
           }
         }
+      }
+    },
+    "[mock-model]": {
+      "requires": {
+        "generativeAiHub": {
+          "mockServiceUrl": "http://localhost:4006",
+          "deploymentId": "mock-deployment",
+          "modelName": "mock-model"
+        }
+      },
+      "closeworkspace": {
+        "scripted": "false"
       }
     }
   }

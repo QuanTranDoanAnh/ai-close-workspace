@@ -104,7 +104,7 @@ export default defineConfig([
   /* ===== 3. Service layer ===== */
   {
     name: 'standards/srv',
-    files: ['**/srv/**/*.ts', '**/mock-bank/**/*.ts'],
+    files: ['**/srv/**/*.ts', '**/mock-bank/**/*.ts', '**/mock-model/**/*.ts'],
     languageOptions: { globals: globals.node },
     plugins: { '@sap/cds': cds },
     rules: {

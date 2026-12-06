@@ -6,6 +6,7 @@
     "db/",
     "srv/",
     "mock-bank/",
+    "mock-model/",
     "test/",
     "docs/work/",
     "docs/deviations.md",

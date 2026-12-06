@@ -114,7 +114,7 @@ function selectSteps(files) {
     if (/^(tools\/lint\/|eslint\.config\.mjs$|tsconfig\.json$|package\.json$)/.test(f)) return null;
     if (/\.cds$/.test(f)) ['es', 'cds', 'i18n', 'types'].forEach((s) => steps.add(s));
     if (/\.csv$/.test(f)) steps.add('es');
-    if (/^(srv|test|mock-bank)\/.*\.ts$/.test(f)) ['es', 'types', 'format'].forEach((s) => steps.add(s));
+    if (/^(srv|test|mock-bank|mock-model)\/.*\.ts$/.test(f)) ['es', 'types', 'format'].forEach((s) => steps.add(s));
     if (/^app\//.test(f)) ['es', 'types', 'fiori', 'i18n', 'ui5', 'format'].forEach((s) => steps.add(s));
     if (/\.properties$/.test(f)) steps.add('i18n');
     if (/^(mta\.yaml|xs-security\.json|\.gitignore)$/.test(f)) steps.add('btp');

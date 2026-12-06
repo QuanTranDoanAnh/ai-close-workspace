@@ -1,0 +1,15 @@
+{
+  "note": "Synthetic data of the local mock model service. Token counts are invented and are not real model usage.",
+  "consumers": {
+    "CLOSING_ADVISOR": { "stepSeqNo": 1, "tools": ["listClosingTasks"] },
+    "ACCRUALS": { "stepSeqNo": 2, "tools": ["listUninvoicedReceipts", "buildAccrualEntry", "requestPosting"] }
+  },
+  "tokens": [
+    { "consumer": "CLOSING_ADVISOR", "stepSeqNo": 1, "callNo": 1, "inputTokens": 640, "outputTokens": 18 },
+    { "consumer": "CLOSING_ADVISOR", "stepSeqNo": 1, "callNo": 2, "inputTokens": 910, "outputTokens": 6 },
+    { "consumer": "ACCRUALS", "stepSeqNo": 2, "callNo": 1, "inputTokens": 820, "outputTokens": 22 },
+    { "consumer": "ACCRUALS", "stepSeqNo": 2, "callNo": 2, "inputTokens": 1480, "outputTokens": 196 },
+    { "consumer": "ACCRUALS", "stepSeqNo": 2, "callNo": 3, "inputTokens": 2950, "outputTokens": 240 },
+    { "consumer": "ACCRUALS", "stepSeqNo": 2, "callNo": 4, "inputTokens": 3610, "outputTokens": 9 }
+  ]
+}

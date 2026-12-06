@@ -303,7 +303,7 @@ describe('seed files (db/data)', () => {
   });
 
   it('contains no e-mail address, password or client secret (F-02 AC-22, R8)', () => {
-    const found = files().filter((file) => /@[a-z0-9-]+\.[a-z]|password|clientsecret/i.test(read(file)));
+    const found = files().filter((file) => /@[a-z0-9-]+\.[a-z]|password|client.?secret/i.test(read(file)));
     expect(files().length).toBeGreaterThanOrEqual(12);
     expect(found).toEqual([]);
   });

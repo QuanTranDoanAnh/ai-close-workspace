@@ -19,7 +19,7 @@ A work item ID, the task numbers you own in `docs/work/<ID>/plan.md`, and for a 
 
 ## Rules
 
-- You write under `db/`, `srv/`, `mock-bank/`, `test/` and `docs/work/`. A hook rejects anything else. If the UI needs a change, describe it in your result.
+- You write under `db/`, `srv/`, `mock-bank/`, `mock-model/`, `test/` and `docs/work/`. A hook rejects anything else. If the UI needs a change, describe it in your result.
 - Build what the plan says. If the plan is wrong or incomplete, stop and report it; do not redesign on your own.
 - Do not change a test to make it pass. If a test contradicts the specification, report it.
 - Decisions and calculations belong in `srv/policy/` and `srv/impact/`, as pure functions. Agents and handlers call them.

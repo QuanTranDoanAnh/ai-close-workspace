@@ -13,7 +13,7 @@ import type {
 } from '../../ports/model.port';
 
 /** The stored storyline responses, next to this file (F-05 decision 4). */
-const STORYLINE_FILE = path.join(__dirname, 'storyline-responses.json');
+export const STORYLINE_RESPONSES_FILE = path.join(__dirname, 'storyline-responses.json');
 
 const CONSUMERS = ['CLOSING_ADVISOR', 'ACCRUALS', 'INTERCOMPANY', 'CASH_MATCHING', 'RECEIVABLES', 'CONVERSATION'] as const;
 
@@ -24,28 +24,50 @@ const selectionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('FINAL') }),
 ]);
 
+const keySchema = {
+  consumer: z.enum(CONSUMERS),
+  stepSeqNo: z.number().int().positive(),
+  callNo: z.number().int().positive(),
+  selection: selectionSchema.optional(),
+  phrasing: z.string().optional(),
+};
+
+/** A response recorded from a live run (F-10): tokens of the live call, its prompt hash, model and recording date. */
+const recordedSchema = z.strictObject({
+  ...keySchema,
+  recording: z.strictObject({ model: z.string().min(1), recordedOn: z.iso.date() }),
+  promptHash: z.string().regex(/^[0-9a-f]{64}$/),
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+});
+
+/** A hand-written response of the F-05 form; it carries no tokens and counts 0 (F-10 plan, stored responses). */
+const handWrittenSchema = z.strictObject({ ...keySchema, placeholder: z.string().min(1) });
+
 const storedResponseSchema = z
-  .strictObject({
-    consumer: z.enum(CONSUMERS),
-    stepSeqNo: z.number().int().positive(),
-    callNo: z.number().int().positive(),
-    placeholder: z.string().min(1),
-    selection: selectionSchema.optional(),
-    phrasing: z.string().optional(),
-  })
+  .union([recordedSchema, handWrittenSchema])
   .refine((response) => (response.selection === undefined) !== (response.phrasing === undefined), {
     message: 'a stored response holds either a selection or a phrasing',
   });
 
 const storedResponsesSchema = z.array(storedResponseSchema);
 
-/** One stored model response, identified by agent, step and call number (decision 4). */
+/**
+ * One stored model response, identified by agent, step and call number (decision 4). Either recorded from a live run
+ * (recording, promptHash and tokens; F-10) or hand-written in the F-05 form (placeholder, tokens 0).
+ */
 export interface StoredResponse {
   consumer: ModelConsumer;
   stepSeqNo: number;
   callNo: number;
-  /** Marks the response as hand-written, to be replaced by a recorded one in F-10 (AC-11). */
-  placeholder: string;
+  /** Marks a hand-written response of the F-05 form. */
+  placeholder?: string;
+  /** Model and date of the live run the response was recorded from. */
+  recording?: { model: string; recordedOn: string };
+  /** The prompt hash of the recorded call, as logged (F-05 AC-13). */
+  promptHash?: string;
+  inputTokens?: number;
+  outputTokens?: number;
   selection?: ToolSelection;
   phrasing?: string;
 }
@@ -65,18 +87,24 @@ function keyText(key: ModelCallKey): string {
   return `${key.consumer}/${key.stepSeqNo}/${key.callNo}`;
 }
 
+/** The stored token counts of a response; a hand-written one has none and counts 0. */
+function tokensOf(response: StoredResponse): { inputTokens: number; outputTokens: number } {
+  return { inputTokens: response.inputTokens ?? 0, outputTokens: response.outputTokens ?? 0 };
+}
+
 /** Reads and validates the stored storyline responses; an invalid file fails at load. */
 function loadStoryline(): StoredResponse[] {
   let raw: unknown;
   try {
-    raw = JSON.parse(fs.readFileSync(STORYLINE_FILE, 'utf8'));
+    raw = JSON.parse(fs.readFileSync(STORYLINE_RESPONSES_FILE, 'utf8'));
   } catch (error) {
-    throw new Error(`ReplayModelAdapter: ${STORYLINE_FILE} could not be read: ${(error as Error).message}`, { cause: error });
+    throw new Error(`ReplayModelAdapter: ${STORYLINE_RESPONSES_FILE} could not be read: ${(error as Error).message}`, { cause: error });
   }
-  return parseResponses(raw);
+  return parseStoredResponses(raw);
 }
 
-function parseResponses(raw: unknown): StoredResponse[] {
+/** Validates stored responses of either form; an invalid list fails with the validation errors. */
+export function parseStoredResponses(raw: unknown): StoredResponse[] {
   const result = storedResponsesSchema.safeParse(raw);
   if (!result.success) {
     throw new Error(`ReplayModelAdapter: invalid stored responses: ${z.prettifyError(result.error)}`);
@@ -87,13 +115,14 @@ function parseResponses(raw: unknown): StoredResponse[] {
 /**
  * ModelPort that answers from stored responses (AD-07; F-05 decisions 3 and 4). The lookup uses agent, step and call
  * number only; prompt content is ignored (AC-12). A missing response rejects with 'model.replayMiss' (AC-14): there is
- * no fallback and no other call. Token counts are 0 (decision 6).
+ * no fallback and no other call. The token counts are the stored ones of the entry, whatever the prompt of the call
+ * (F-10 AC-20, Q10); a hand-written entry counts 0.
  */
 export class ReplayModelAdapter implements ModelPort {
   private readonly responses: Map<string, StoredResponse>;
 
   constructor(responses?: StoredResponse[]) {
-    const list = responses === undefined ? loadStoryline() : parseResponses(responses);
+    const list = responses === undefined ? loadStoryline() : parseStoredResponses(responses);
     this.responses = new Map();
     for (const response of list) {
       const key = keyText(response);
@@ -105,18 +134,18 @@ export class ReplayModelAdapter implements ModelPort {
   }
 
   selectTools(request: ToolSelectionRequest): Promise<ModelResponse<ToolSelection>> {
-    const selection = this.responses.get(keyText(request.key))?.selection;
-    if (selection === undefined) {
+    const response = this.responses.get(keyText(request.key));
+    if (response?.selection === undefined) {
       return Promise.reject(new ReplayMissError(request.key));
     }
-    return Promise.resolve({ value: structuredClone(selection), inputTokens: 0, outputTokens: 0 });
+    return Promise.resolve({ value: structuredClone(response.selection), ...tokensOf(response) });
   }
 
   phrase(request: PhrasingRequest): Promise<ModelResponse<string>> {
-    const phrasing = this.responses.get(keyText(request.key))?.phrasing;
-    if (phrasing === undefined) {
+    const response = this.responses.get(keyText(request.key));
+    if (response?.phrasing === undefined) {
       return Promise.reject(new ReplayMissError(request.key));
     }
-    return Promise.resolve({ value: phrasing, inputTokens: 0, outputTokens: 0 });
+    return Promise.resolve({ value: response.phrasing, ...tokensOf(response) });
   }
 }

@@ -79,6 +79,17 @@ function promptHash(content: unknown): string {
   return createHash('sha256').update(canonicalJson(content)).digest('hex');
 }
 
+/** The prompt hash of a tool selection, as logged for the call (F-05 AC-13; F-10 AC-23). */
+export function selectionPromptHash(content: Pick<ToolSelectionRequest, 'task' | 'tools' | 'transcript'>): string {
+  const { task, tools, transcript } = content;
+  return promptHash({ kind: 'selectTools', task, tools, transcript });
+}
+
+/** The prompt hash of a phrasing, as logged for the call (F-05 AC-13; F-10 AC-23). */
+export function phrasingPromptHash(content: Pick<PhrasingRequest, 'instruction' | 'placeholders'>): string {
+  return promptHash({ kind: 'phrase', instruction: content.instruction, placeholders: content.placeholders });
+}
+
 function logCall(key: ModelCallKey, hash: string): void {
   LOG.info(`model call: agent ${key.consumer}, step ${key.stepSeqNo}, call ${key.callNo}, prompt hash ${hash}`);
 }
@@ -114,8 +125,8 @@ export async function callSelectTools(
   runId: string,
   timeoutMs: number,
 ): Promise<ToolSelection> {
-  const { key, ...content } = request;
-  logCall(key, promptHash({ kind: 'selectTools', ...content }));
+  const { key } = request;
+  logCall(key, selectionPromptHash(request));
   const response = await withTimeout((signal) => port.selectTools({ ...request, signal }), timeoutMs);
   const value = await counted(runId, key, response);
   const parsed = selectionSchema.safeParse(value);
@@ -139,7 +150,7 @@ export async function callPhrasing(
 ): Promise<string> {
   const placeholders = Object.keys(values).sort();
   const { key, instruction } = request;
-  logCall(key, promptHash({ kind: 'phrase', instruction, placeholders }));
+  logCall(key, phrasingPromptHash({ instruction, placeholders }));
   const response = await withTimeout((signal) => port.phrase({ key, instruction, placeholders, signal }), AGENT_LIMITS.modelCallMs);
   const output = await counted(runId, key, response);
   if (typeof output !== 'string') {

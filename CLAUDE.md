@@ -39,6 +39,7 @@ db/                schema.cds, types.cds, labels.cds, sim-schema.cds, data/, _i1
 srv/               <name>-service.cds + .ts, conversation/, orchestrator/, agents/<agent>/,
                    policy/, impact/, scheduler/, ports/, adapters/<kind>/, _i18n/
 mock-bank/         small REST service for bank statement lines
+mock-model/        small local stand-in for the model completion API
 test/              mirrors srv/, <name>.test.ts
 tools/lint/        the lint kit (do not change without the user's approval)
 docs/              specifications, standards, deviation logs, work items, and the folders below
