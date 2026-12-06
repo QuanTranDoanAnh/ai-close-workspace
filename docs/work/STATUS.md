@@ -16,7 +16,7 @@ The mapping of intents to work packages (WP) is a proposal derived from the buil
 | F-04 | Policy engine, impact calculator, trace writer, proposal lifecycle | Must | Done | F-03 | Intent 10 (R1 to R3, R5, R6, R9, R10, R13); architecture 5.2, 7; WP2 |
 | F-05 | Orchestrator, model port, replay adapter for scripted mode | Must | Done | F-04 | Architecture 5.2, 5.4; R4, R7, R8; WP3 |
 | F-06 | Close Workspace app frame: launchpad app, three panes, polling, shared status formatter | Must | Done | F-02 | Intent 7, 9; architecture 5.1, 6; WP4 |
-| F-10 | Generative AI hub adapter and local mock model service | Must | In progress | F-05 | Architecture 5.4, AD-15; live adapter, local mock of the hub completion API, stored token counts in scripted mode; recording and T3 spike moved to F-11 (user, 2026-12-06) |
+| F-10 | Generative AI hub adapter and local mock model service | Must | Done | F-05 | Architecture 5.4, AD-15; live adapter, local mock of the hub completion API, stored token counts in scripted mode; recording and T3 spike moved to F-11 (user, 2026-12-06) |
 | F-11 | Live model recording and T3 spike | Must | Not started | F-10 | Architecture 5.4; risk T3; needs an SAP AI Core instance; replaces the F-05 placeholder responses with recorded ones (former F-10 AC-17, AC-25, AC-26) |
 
 ## Intents, minimum storyline first (scenes 1, 2 and 6)
