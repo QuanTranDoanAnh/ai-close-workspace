@@ -1,0 +1,10 @@
+{
+  "name": "closeworkspace-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "devDependencies": {
+    "@sap-ux/preview-middleware": "^1.2.54",
+    "@ui5/cli": "^4.1.0",
+    "ui5-tooling-transpile": "^3.14.1"
+  }
+}
