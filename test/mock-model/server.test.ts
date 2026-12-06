@@ -7,9 +7,10 @@ import { accrualsAgent } from '../../srv/agents/accruals/accruals.agent';
 import { closingAdvisorAgent } from '../../srv/agents/closing-advisor/closing-advisor.agent';
 import type { ModelCallKey, PhrasingRequest, ToolDescription, ToolSelectionRequest, TranscriptEntry } from '../../srv/ports/model.port';
 import { captureLog } from '../helpers/agent-run';
-import { HUB_CONFIG, startHubStandIn } from '../helpers/hub-stand-in';
+import { startHubStandIn } from '../helpers/hub-stand-in';
 import {
   FORBIDDEN_IDENTITY,
+  MOCK_CONFIG,
   MOCK_DATA_FILE,
   MOCK_RUN_KEYS,
   asAnswer,
@@ -79,7 +80,7 @@ function phrasing(): PhrasingRequest {
 async function sdkRequest(call: (adapter: OrchestrationModelAdapter) => Promise<unknown>): Promise<{ path: string; raw: string }> {
   const hub = await startHubStandIn({ replies: {} });
   try {
-    await call(new OrchestrationModelAdapter({ ...HUB_CONFIG }, hub.destination)).catch(() => undefined);
+    await call(new OrchestrationModelAdapter({ ...MOCK_CONFIG }, hub.destination)).catch(() => undefined);
     const request = hub.requests[0];
     if (request === undefined) {
       throw new Error('The live adapter sent no request');
@@ -106,7 +107,10 @@ interface Sent {
 async function send(base: string, path: string, init: { method?: string; body?: string } = {}): Promise<Sent> {
   const response = await fetch(`${base}${path}`, {
     method: init.method ?? 'POST',
-    headers: init.body === undefined ? {} : { 'content-type': 'application/json' },
+    headers: {
+      'ai-resource-group': MOCK_CONFIG.resourceGroup,
+      ...(init.body !== undefined && { 'content-type': 'application/json' }),
+    },
     body: init.body,
   });
   return { status: response.status, text: await response.text(), headers: response.headers };
@@ -169,7 +173,7 @@ describe('mock model service (mock-model/server)', () => {
 
   it('names the requested model in every reply (F-10 AC-28)', () => {
     for (const answer of answers) {
-      expect(asAnswer(JSON.parse(answer.text)).final_result?.model).toBe(HUB_CONFIG.modelName);
+      expect(asAnswer(JSON.parse(answer.text)).final_result?.model).toBe(MOCK_CONFIG.modelName);
     }
   });
 
@@ -245,7 +249,7 @@ describe('mock model service (mock-model/server)', () => {
   });
 
   it('makes the live adapter reject an unknown consumer as a failed model call naming status 404 (F-10 AC-33, R7)', async () => {
-    const adapter = new OrchestrationModelAdapter({ ...HUB_CONFIG }, { url: mock.url });
+    const adapter = new OrchestrationModelAdapter({ ...MOCK_CONFIG }, { url: mock.url });
     const failure = await failureOf(
       adapter.selectTools(selection({ consumer: 'INTERCOMPANY', stepSeqNo: 3, callNo: 1 }, INTERCOMPANY_TOOLS)),
     );
@@ -253,7 +257,7 @@ describe('mock model service (mock-model/server)', () => {
   });
 
   it('gives the live adapter accruals call 1 as listUninvoicedReceipts with 820 input and 22 output tokens (F-10 AC-28, AC-30)', async () => {
-    const adapter = new OrchestrationModelAdapter({ ...HUB_CONFIG }, { url: mock.url });
+    const adapter = new OrchestrationModelAdapter({ ...MOCK_CONFIG }, { url: mock.url });
     const response = await adapter.selectTools(selection({ consumer: 'ACCRUALS', stepSeqNo: 2, callNo: 1 }, ACCRUALS_TOOLS()));
     expect(response).toEqual({
       value: { kind: 'TOOL_CALLS', calls: [{ tool: 'listUninvoicedReceipts', input: {} }] },

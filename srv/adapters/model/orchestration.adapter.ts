@@ -40,6 +40,7 @@ const PHRASING_INSTRUCTION =
   'for example {name}. Never write a number, amount, account, document number or date yourself.';
 
 const HTTP_BAD_REQUEST = 400;
+const HTTP_TOO_MANY_REQUESTS = 429;
 
 /** The parts of the completion answer the adapter uses, validated before use (service-layer rules). */
 const answerSchema = z.object({
@@ -137,7 +138,17 @@ function isInputFiltered(status: number, data: unknown): boolean {
   return status === HTTP_BAD_REQUEST && typeof location === 'string' && /input filter/i.test(location);
 }
 
-/** A failed request as the failure of the model port (R7; F-10 plan, adapter answer and failures). */
+/** The failure of an HTTP answer: its own text for a rate limit and the input filter, otherwise the status (F-11 Q5). */
+function httpFailureOf(status: number, data: unknown): LiveCallError {
+  if (status === HTTP_TOO_MANY_REQUESTS) {
+    return new LiveCallError('model.tooManyRequests');
+  }
+  return isInputFiltered(status, data)
+    ? new LiveCallError('model.requestBlocked')
+    : new LiveCallError('model.callFailed', [String(status)]);
+}
+
+/** A failed request as the failure of the model port (R7; F-10 plan, adapter answer and failures; F-11 Q5). */
 function failureOf(error: unknown, signal: AbortSignal): LiveCallError {
   if (signal.aborted) {
     return new LiveCallError('model.callFailed', ['aborted']);
@@ -145,9 +156,7 @@ function failureOf(error: unknown, signal: AbortSignal): LiveCallError {
   const response = httpResponseOf(error);
   if (response !== undefined) {
     LOG.warn(`model call failed with HTTP status ${response.status}`);
-    return isInputFiltered(response.status, response.data)
-      ? new LiveCallError('model.replyFiltered')
-      : new LiveCallError('model.callFailed', [String(response.status)]);
+    return httpFailureOf(response.status, response.data);
   }
   LOG.warn('model call failed without an HTTP answer:', error instanceof Error ? error.message : String(error));
   return isAxiosError(error) ? new LiveCallError('model.serviceUnreachable') : new LiveCallError('model.callFailed', ['client']);

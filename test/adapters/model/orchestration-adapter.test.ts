@@ -282,11 +282,11 @@ describe('OrchestrationModelAdapter: failed calls (R7; architecture 7.6; Q5)', (
     }
   });
 
-  it('rejects a prompt blocked by the input filter as filtered (F-10 AC-10, R7)', async () => {
+  it('rejects a prompt blocked by the input filter as a blocked request (F-10 AC-10, F-11 AC-16, R7)', async () => {
     const hub = await startHubStandIn({ replies: { ACCRUALS: [inputFilteredReply()] } });
     try {
       const failure = await failureOf(adapterOn(hub).selectTools(selection()));
-      expect(failure).toMatchObject({ text: { key: 'model.replyFiltered', args: [] } });
+      expect(failure).toMatchObject({ text: { key: 'model.requestBlocked', args: [] } });
     } finally {
       await hub.close();
     }
