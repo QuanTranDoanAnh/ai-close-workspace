@@ -32,6 +32,39 @@ function request(key: ModelCallKey, transcript: TranscriptEntry[] = []): ToolSel
 }
 
 const ACCRUALS_CALL_1: ModelCallKey = { consumer: 'ACCRUALS', stepSeqNo: 2, callNo: 1 };
+const PHRASING_KEY: ModelCallKey = { consumer: 'ACCRUALS', stepSeqNo: 2, callNo: 5 };
+
+/** The model content of every stored response: selection and phrasing, not the recording marker (decision 1). */
+function modelContent(): string {
+  return JSON.stringify(storedResponses().map((response) => ({ selection: response.selection, phrasing: response.phrasing })));
+}
+
+/** Stored responses in the recorded form of F-10, with given tokens and a prompt hash that matches no request. */
+function recordedEntries(): StoredResponse[] {
+  const recording = { model: 'stand-in-model', recordedOn: '2026-12-06' };
+  return [
+    {
+      consumer: 'ACCRUALS',
+      stepSeqNo: 2,
+      callNo: 1,
+      recording,
+      promptHash: 'a'.repeat(64),
+      inputTokens: 1234,
+      outputTokens: 56,
+      selection: { kind: 'TOOL_CALLS', calls: [{ tool: 'listUninvoicedReceipts', input: {} }] },
+    },
+    {
+      consumer: 'ACCRUALS',
+      stepSeqNo: 2,
+      callNo: 5,
+      recording,
+      promptHash: 'b'.repeat(64),
+      inputTokens: 310,
+      outputTokens: 12,
+      phrasing: '{amount} EUR is above {limit} EUR',
+    },
+  ] as unknown as StoredResponse[];
+}
 const ACCRUALS_CALL_3: ModelCallKey = { consumer: 'ACCRUALS', stepSeqNo: 2, callNo: 3 };
 
 /** The eight seeded receipt amounts, in the stored form and in the formatted form. */
@@ -82,20 +115,36 @@ describe('stored storyline responses (srv/adapters/model/storyline-responses.jso
     });
   });
 
-  it('contains no date (F-05 AC-23, R4)', () => {
-    expect(rawFile()).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  it('contains no date in the model content (F-05 AC-23, F-10 AC-18, R4)', () => {
+    expect(modelContent()).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 
   it.each(AMOUNTS.map((amount, i) => [amount, FORMATTED[i] ?? amount]))(
-    'contains neither %s nor %s, an amount of a seeded receipt (F-05 AC-24, R4)',
+    'contains neither %s nor %s, an amount of a seeded receipt, in the model content (F-05 AC-24, F-10 AC-18, R4)',
     (amount, formatted) => {
-      expect(rawFile()).not.toContain(amount);
-      expect(rawFile()).not.toContain(formatted);
+      expect(modelContent()).not.toContain(amount);
+      expect(modelContent()).not.toContain(formatted);
     },
   );
 
-  it.each(['51000000', '21900000', '1010'])('contains no account or company code %s (F-05 AC-24, R4)', (value) => {
-    expect(rawFile()).not.toContain(value);
+  it.each(['51000000', '21900000', '1010', '1710'])(
+    'contains no account or company code %s in the model content (F-05 AC-24, F-10 AC-18, R4)',
+    (value) => {
+      expect(modelContent()).not.toContain(value);
+    },
+  );
+
+  it('refers in tool inputs only to material documents 5000002001 to 5000002008 of earlier tool results (F-10 AC-18, R4)', () => {
+    const inputs = storedResponses().flatMap((response) =>
+      response.selection?.kind === 'TOOL_CALLS' ? response.selection.calls.map((call) => call.input) : [],
+    );
+    expect(inputs.length).toBeGreaterThan(0);
+    for (const input of inputs) {
+      const values = Object.entries((input ?? {}) as Record<string, unknown>);
+      for (const [name, value] of values) {
+        expect([name, MATERIAL_DOCUMENTS.includes(String(value))]).toEqual(['materialDocument', true]);
+      }
+    }
   });
 });
 
@@ -116,8 +165,36 @@ describe('ReplayModelAdapter (AD-07; decisions 3 and 4)', () => {
     expect(second.value).toEqual(first.value);
   });
 
-  it('reports 0 input and 0 output tokens (F-05 AC-32)', async () => {
-    const response = await new ReplayModelAdapter().selectTools(request(ACCRUALS_CALL_1));
+  it('returns the stored token counts of the entry with its selection (F-10 AC-20)', async () => {
+    const adapter = new ReplayModelAdapter(recordedEntries());
+    const response = await adapter.selectTools(request(ACCRUALS_CALL_1));
+    expect([response.inputTokens, response.outputTokens]).toEqual([1234, 56]);
+  });
+
+  it('returns the stored token counts also when the prompt hash of the call differs from the recorded one (F-10 AC-20, Q10)', async () => {
+    const adapter = new ReplayModelAdapter(recordedEntries());
+    const response = await adapter.selectTools(
+      request(ACCRUALS_CALL_1, [{ role: 'TOOL_RESULT', tool: 'requestPosting', output: { documentNumber: '0100000009' } }]),
+    );
+    expect([response.inputTokens, response.outputTokens]).toEqual([1234, 56]);
+  });
+
+  it('returns the stored token counts of a recorded phrasing (F-10 AC-20)', async () => {
+    const adapter = new ReplayModelAdapter(recordedEntries());
+    const response = await adapter.phrase({
+      key: PHRASING_KEY,
+      instruction: 'State that the amount is above the auto-post limit.',
+      placeholders: ['amount', 'limit'],
+      signal: new AbortController().signal,
+    });
+    expect(response).toEqual({ value: '{amount} EUR is above {limit} EUR', inputTokens: 310, outputTokens: 12 });
+  });
+
+  it('returns 0 tokens for a hand-written entry of the F-05 form, which it still accepts (F-10 AC-20)', async () => {
+    const adapter = new ReplayModelAdapter([
+      { consumer: 'ACCRUALS', stepSeqNo: 2, callNo: 1, placeholder: 'Hand-written test entry.', selection: { kind: 'FINAL' } },
+    ]);
+    const response = await adapter.selectTools(request(ACCRUALS_CALL_1));
     expect([response.inputTokens, response.outputTokens]).toEqual([0, 0]);
   });
 

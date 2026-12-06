@@ -13,7 +13,7 @@ const projects = [];
 
 if (
   fs.existsSync(path.join(args.root, 'tsconfig.json')) &&
-  ['srv', 'test', 'mock-bank'].some((d) => fs.existsSync(path.join(args.root, d)))
+  ['srv', 'test', 'mock-bank', 'mock-model'].some((d) => fs.existsSync(path.join(args.root, d)))
 ) {
   projects.push('tsconfig.json');
 }

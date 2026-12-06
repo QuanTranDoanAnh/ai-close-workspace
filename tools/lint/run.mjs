@@ -13,7 +13,7 @@ import { runTool } from './lib/common.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const node = process.execPath;
-const targets = ['db', 'srv', 'app', 'test', 'mock-bank', 'tools', 'eslint.config.mjs'];
+const targets = ['db', 'srv', 'app', 'test', 'mock-bank', 'mock-model', 'tools', 'eslint.config.mjs'];
 
 const steps = [
   {

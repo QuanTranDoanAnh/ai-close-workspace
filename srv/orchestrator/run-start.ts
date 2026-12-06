@@ -1,5 +1,5 @@
 /**
- * Start of a close run (architecture 5.2, 7.1, 9; F-05 decisions 1 and 9): stores the run, its five plan steps and
+ * Start of a close run (architecture 5.2, 7.1, 9; F-05 decision 1; F-10 Q4): stores the run, its five plan steps and
  * START_RUN in one transaction, returns, and runs steps 1 and 2 together in the background.
  *
  * The background work starts with setImmediate, not cds.spawn: cds.spawn runs its job inside one root transaction,
@@ -14,6 +14,7 @@ import type { PortMode, Ports } from '../adapters/index';
 import { countBlockers } from '../impact/key-figures';
 import { snapshotForController } from '../policy/permission-check';
 import type { ModelPort } from '../ports/model.port';
+import { hubConfiguration } from './hub-config';
 import { PLAN_TEMPLATE } from './plan-template';
 import { inTransaction, readSetting } from './records';
 import { applyKeyFigureEvent } from './run-figures';
@@ -111,17 +112,38 @@ async function runStartingSteps(runId: string, model: ModelPort, options: StartO
   await inTransaction(() => refreshRunStatus(runId));
 }
 
+/** Whether the run is scripted: SCRIPTED must be exactly 'true' or 'false' (F-10 Q4); refused with 400 otherwise. */
+function parseScripted(value: string | undefined): boolean {
+  if (value === 'true' || value === 'false') {
+    return value === 'true';
+  }
+  throw requestError(400, { key: 'setting.scriptedInvalid', args: [] });
+}
+
 /**
- * Starts a close run. Refused with 400 unless setting SCRIPTED is exactly 'true' (decision 9); nothing is written then.
- * Returns once run and plan are stored; `settled` resolves after steps 1 and 2 have ended and never rejects.
+ * The model port of the run (AD-07, AD-15): replay when scripted; otherwise the live adapter, which needs a complete
+ * hub configuration (AC-15). Refuses with 400 before anything is written; the live factory is never called when scripted.
+ */
+function modelPortOf(scripted: boolean, adapters: ModelAdapters | undefined): ModelPort {
+  if (scripted) {
+    return bindModelPort(true, adapters ?? defaultModelAdapters());
+  }
+  const hub = hubConfiguration();
+  if (!hub.ok) {
+    throw requestError(400, { key: 'model.hubNotConfigured', args: [hub.missing.join(', ')] });
+  }
+  return bindModelPort(false, adapters ?? defaultModelAdapters({ config: hub.config, destination: hub.destination }));
+}
+
+/**
+ * Starts a close run. Refused with 400 unless setting SCRIPTED is 'true' or 'false', and for 'false' unless the hub is
+ * configured (F-10 Q4); nothing is written then. Returns once run and plan are stored; `settled` resolves after steps
+ * 1 and 2 have ended and never rejects.
  */
 export async function startRun(input: StartInput, options: StartOptions = {}): Promise<{ runId: string; settled: Promise<void> }> {
   const now = options.now ?? systemNow;
-  const scripted = await inTransaction(() => readSetting('SCRIPTED'));
-  if (scripted !== 'true') {
-    throw requestError(400, { key: 'setting.scriptedRequired', args: [] });
-  }
-  const model = bindModelPort(true, options.modelAdapters ?? defaultModelAdapters());
+  const scripted = parseScripted(await inTransaction(() => readSetting('SCRIPTED')));
+  const model = modelPortOf(scripted, options.modelAdapters);
   const runId = await createRun(input, now());
   const settled = new Promise<void>((resolve) => {
     setImmediate(() => {

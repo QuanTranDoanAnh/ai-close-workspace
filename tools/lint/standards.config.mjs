@@ -234,6 +234,7 @@ export default {
       'adapters',
       'db',
       'mock-bank',
+      'mock-model',
       'lint',
       'docs',
       'deploy',

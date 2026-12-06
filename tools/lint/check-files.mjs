@@ -17,7 +17,7 @@ const under = (f, dir) => f.startsWith(dir + '/');
 /* FILE-04: folder names */
 for (const dir of dirs) {
   const top = dir.split('/')[0];
-  if (!['srv', 'db', 'test', 'app', 'mock-bank', 'tools'].includes(top)) continue;
+  if (!['srv', 'db', 'test', 'app', 'mock-bank', 'mock-model', 'tools'].includes(top)) continue;
   const name = base(dir);
   if (under(dir, 'app') && /\/webapp(\/|$)/.test(dir)) {
     // UI5 folders: lower case words, sub-folders of view and controller may group by feature
@@ -53,7 +53,7 @@ for (const file of files) {
   }
 
   /* FILE-02, FILE-03: service-layer TypeScript */
-  if (name.endsWith('.ts') && (under(file, 'srv') || under(file, 'mock-bank'))) {
+  if (name.endsWith('.ts') && (under(file, 'srv') || under(file, 'mock-bank') || under(file, 'mock-model'))) {
     const stem = name.replace(/\.d\.ts$/, '').replace(/\.ts$/, '');
     const parts = stem.split('.');
     if (!isKebab(parts[0]) || parts.length > 2 || (parts[1] && !/^[a-z]+$/.test(parts[1]))) {

@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["node", "jest", "@cap-js/cds-types"]
   },
-  "include": ["srv", "test", "mock-bank"]
+  "include": ["srv", "test", "mock-bank", "mock-model"]
 }

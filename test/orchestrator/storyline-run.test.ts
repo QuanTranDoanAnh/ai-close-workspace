@@ -44,6 +44,23 @@ function storedResponses(): StoredResponse[] {
   return Array.isArray(list) ? (list as StoredResponse[]) : [];
 }
 
+/** The stored token counts of a response; the hand-written F-05 form has none and counts 0. */
+function tokensOf(response: StoredResponse): { input: number; output: number } {
+  const counts = response as unknown as { inputTokens?: unknown; outputTokens?: unknown };
+  return { input: Number(counts.inputTokens ?? 0), output: Number(counts.outputTokens ?? 0) };
+}
+
+/** The usage a full replay of a consumer's stored responses gives: one call per response, the sums of their tokens. */
+function storedUsage(consumer: string): { consumer: string; calls: number; inputTokens: number; outputTokens: number } {
+  const responses = storedResponses().filter((response) => response.consumer === consumer);
+  return {
+    consumer,
+    calls: responses.length,
+    inputTokens: responses.reduce((sum, response) => sum + tokensOf(response).input, 0),
+    outputTokens: responses.reduce((sum, response) => sum + tokensOf(response).output, 0),
+  };
+}
+
 /** Integer cents as the en-formatted amount of the texts, for example 4820000 as '48,200.00'. */
 function formatted(amountCents: number): string {
   const whole = Math.trunc(amountCents / 100)
@@ -195,7 +212,7 @@ describe('storyline replay: steps 1 and 2 of a run (scenes 1 and 2)', () => {
     }
   });
 
-  it('keeps one usage row for CLOSING_ADVISOR with 2 calls and one for ACCRUALS with 4 calls, tokens 0 (F-05 AC-32)', async () => {
+  it('keeps one usage row per consumer with one call per stored response consumed and the sums of their stored tokens (F-05 AC-32, F-10 AC-20)', async () => {
     const usage = (await usageOf(runId))
       .map((row) => ({
         consumer: row.consumer,
@@ -204,10 +221,22 @@ describe('storyline replay: steps 1 and 2 of a run (scenes 1 and 2)', () => {
         outputTokens: Number(row.outputTokens),
       }))
       .sort((a, b) => String(a.consumer).localeCompare(String(b.consumer)));
-    expect(usage).toEqual([
-      { consumer: 'ACCRUALS', calls: 4, inputTokens: 0, outputTokens: 0 },
-      { consumer: 'CLOSING_ADVISOR', calls: 2, inputTokens: 0, outputTokens: 0 },
-    ]);
+    expect(usage).toEqual([storedUsage('ACCRUALS'), storedUsage('CLOSING_ADVISOR')]);
+  });
+
+  it('posts receipt 4500001001 at 25,000.00 EUR without approval, at the limit (F-10 AC-19, R1)', async () => {
+    const lines = (await journalOfRun(runId)).filter((line) => line.reference === '4500001001');
+    expect(lines.map((line) => cents(line.debit) + cents(line.credit))).toEqual([2500000, 2500000]);
+    expect((await proposalsOf(runId)).filter((row) => cents(row.amount) === 2500000)).toEqual([]);
+  });
+
+  it('holds 48,200.00 EUR above the limit for a decision instead of posting it (F-10 AC-19, R1)', async () => {
+    expect((await pendingProposals(runId)).map((row) => cents(row.amount))).toEqual([4820000]);
+    expect((await journalOfRun(runId)).filter((line) => cents(line.debit) === 4820000 || cents(line.credit) === 4820000)).toEqual([]);
+  });
+
+  it('ends the recorded replay of steps 1 and 2 in under 15 seconds (F-10 AC-19)', () => {
+    expect(durationMs).toBeLessThan(15_000);
   });
 
   it('writes 10 activity entries, each DONE (F-05 AC-34, R13)', async () => {
@@ -312,6 +341,11 @@ describe('storyline replay: steps 1 and 2 of a run (scenes 1 and 2)', () => {
 
     it('posts document 0100000008 (F-05 AC-7, R13)', () => {
       expect(documentNumber).toBe('0100000008');
+    });
+
+    it('posts document 0100000008 after the approval: 8 postings, 7 without a human decision (F-10 AC-19, R1)', async () => {
+      const figures = await runFigures(runId);
+      expect([documentNumber, figures.postingsAuto + figures.postingsApproved, figures.postingsAuto]).toEqual(['0100000008', 8, 7]);
     });
 
     it('counts postingsAuto 7 and postingsApproved 1: 8 postings, 7 without a human decision (F-05 AC-7, R13)', async () => {
@@ -426,5 +460,15 @@ describe('storyline replay without the response for accruals, step 2, call 3 (R7
 
   it('still ends step 1 DONE (F-05 AC-14, R7)', async () => {
     expect((await stepStatuses(runId))[0]).toBe('DONE');
+  });
+
+  it('adds neither a call nor tokens for the missing response: ACCRUALS counts calls 1 and 2 with their stored tokens (F-10 AC-21, R7)', async () => {
+    const row = (await usageOf(runId)).find((entry) => entry.consumer === 'ACCRUALS');
+    const consumed = storedResponses().filter((response) => response.consumer === 'ACCRUALS' && response.callNo <= 2);
+    expect({ calls: Number(row?.calls), inputTokens: Number(row?.inputTokens), outputTokens: Number(row?.outputTokens) }).toEqual({
+      calls: 2,
+      inputTokens: consumed.reduce((sum, response) => sum + tokensOf(response).input, 0),
+      outputTokens: consumed.reduce((sum, response) => sum + tokensOf(response).output, 0),
+    });
   });
 });
