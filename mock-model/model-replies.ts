@@ -11,18 +11,36 @@ export interface ReplyKey {
 /** The choice of the model for one call: tool calls, or the final result. */
 export type ReplySelection = { kind: 'TOOL_CALLS'; calls: { tool: string; input: unknown }[] } | { kind: 'FINAL' };
 
-/** One reply the mock can serve: the stored selection with the token counts of the mock's data file. */
+/** One reply the mock can serve: the stored selection with the token counts and the delay of the mock's data file. */
 export interface ModelReply extends ReplyKey {
   selection: ReplySelection;
   inputTokens: number;
   outputTokens: number;
+  delayMs: number;
 }
 
-/** Consumers, tools and replies of the mock, loaded and checked once at start. */
+/** A deployment the mock knows: its resource group and the models it serves. */
+export interface MockDeployment {
+  id: string;
+  resourceGroup: string;
+  models: string[];
+}
+
+/** The model access the mock knows: resource groups and deployments. */
+export interface ModelAccess {
+  resourceGroups: string[];
+  deployments: MockDeployment[];
+}
+
+/** Model access, consumers, tools and replies of the mock, loaded and checked once at start. */
 export interface ModelReplies {
+  access: ModelAccess;
   consumers: { consumer: string; stepSeqNo: number; tools: string[] }[];
   replies: Map<string, ModelReply>;
 }
+
+/** The longest delay the data file may state: under the 15-second call limit of the live path (R7). */
+const MAX_DELAY_MS = 14000;
 
 const keyFields = {
   consumer: z.string().min(1),
@@ -40,8 +58,21 @@ const storedResponsesSchema = z.array(z.object({ ...keyFields, selection: select
 
 const modelDataSchema = z.object({
   note: z.string(),
+  resourceGroups: z.array(z.string().min(1)).min(1),
+  deployments: z
+    .array(
+      z.object({ id: z.string().regex(/^[A-Za-z0-9-]+$/), resourceGroup: z.string().min(1), models: z.array(z.string().min(1)).min(1) }),
+    )
+    .min(1),
   consumers: z.record(z.string().min(1), z.object({ stepSeqNo: z.number().int().positive(), tools: z.array(z.string().min(1)).min(1) })),
-  tokens: z.array(z.object({ ...keyFields, inputTokens: z.number().int().positive(), outputTokens: z.number().int().positive() })),
+  tokens: z.array(
+    z.object({
+      ...keyFields,
+      inputTokens: z.number().int().positive(),
+      outputTokens: z.number().int().positive(),
+      delayMs: z.number().int().min(0).max(MAX_DELAY_MS),
+    }),
+  ),
 });
 
 /** The text form `CONSUMER/step/call` of a key. */
@@ -62,7 +93,8 @@ function duplicates(keys: string[]): string[] {
 }
 
 /**
- * Loads the stored selections and the mock's token counts. Every stored selection of a configured consumer needs
+ * Loads the stored selections and the mock's model access, token counts and delays. Every deployment's resource group
+ * must be a known resource group. Every stored selection of a configured consumer needs
  * exactly one token entry and every token entry a stored selection; otherwise the load fails.
  */
 export function loadModelReplies(responsesFile: string, dataFile: string): ModelReplies {
@@ -75,6 +107,10 @@ export function loadModelReplies(responsesFile: string, dataFile: string): Model
   const selectionKeys = selections.map(keyText);
   const tokenKeys = data.tokens.map(keyText);
   const problems = [
+    ...data.deployments
+      .filter((deployment) => !data.resourceGroups.includes(deployment.resourceGroup))
+      .map((deployment) => `deployment ${deployment.id} names the unknown resource group ${deployment.resourceGroup}`),
+    ...duplicates(data.deployments.map((deployment) => deployment.id)).map((id) => `deployment ${id} occurs more than once`),
     ...duplicates(selectionKeys).map((key) => `stored selection ${key} occurs more than once`),
     ...duplicates(tokenKeys).map((key) => `token entry ${key} occurs more than once`),
     ...selectionKeys.filter((key) => !tokenKeys.includes(key)).map((key) => `stored selection ${key} has no token entry`),
@@ -94,10 +130,11 @@ export function loadModelReplies(responsesFile: string, dataFile: string): Model
         selection: entry.selection,
         inputTokens: tokens.inputTokens,
         outputTokens: tokens.outputTokens,
+        delayMs: tokens.delayMs,
       });
     }
   }
-  return { consumers, replies };
+  return { access: { resourceGroups: data.resourceGroups, deployments: data.deployments }, consumers, replies };
 }
 
 /** The consumer whose tool set equals the offered tool names, if any. */

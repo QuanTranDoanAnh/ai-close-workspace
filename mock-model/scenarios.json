@@ -1,0 +1,12 @@
+{
+  "note": "Synthetic failure scenarios of the local mock model service.",
+  "scenarios": {
+    "server-error-accruals-2-2": [{ "key": "ACCRUALS/2/2", "failure": "SERVER_ERROR" }],
+    "rate-limit-advisor-1-1": [{ "key": "CLOSING_ADVISOR/1/1", "failure": "RATE_LIMIT" }],
+    "slow-reply-advisor-1-1": [{ "key": "CLOSING_ADVISOR/1/1", "failure": "SLOW_REPLY", "delayMs": 16000 }],
+    "input-filter-accruals-2-1": [{ "key": "ACCRUALS/2/1", "failure": "INPUT_FILTER" }],
+    "output-filter-accruals-2-1": [{ "key": "ACCRUALS/2/1", "failure": "OUTPUT_FILTER" }],
+    "malformed-reply-accruals-2-3": [{ "key": "ACCRUALS/2/3", "failure": "MALFORMED_REPLY" }],
+    "figure-in-tool-call-accruals-2-3": [{ "key": "ACCRUALS/2/3", "failure": "FIGURE_IN_TOOL_CALL", "addInput": { "amount": "48000.00" } }]
+  }
+}

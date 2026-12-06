@@ -1,23 +1,25 @@
 import cds from '@sap/cds';
 import type { MockModel, MockModelAnswer } from '../../mock-model/server';
 import { startMockModel } from '../../mock-model/server';
+import { startRun } from '../../srv/orchestrator/run-start';
 import {
   ACCRUALS_USER,
-  CLOSE_USER,
   STORYLINE_DOCUMENTS,
+  creationCounts,
   documentsOfRun,
-  eventsBy,
   failedActivities,
   hasTextOf,
   journalOfRun,
   pendingProposals,
   runRow,
+  startInput,
   startTestRun,
   stepStatus,
   stepStatuses,
+  textPattern,
   usageOf,
 } from '../helpers/agent-run';
-import { proposalsOf, runFigures, setSetting } from '../helpers/close-run';
+import { NOW, proposalsOf, runFigures, setSetting } from '../helpers/close-run';
 import { unusedLocalUrl } from '../helpers/http-stand-in';
 import { configureHub, messagesOf, stringsOf } from '../helpers/hub-stand-in';
 import type { MockFiles, RecordingProxy } from '../helpers/mock-model';
@@ -35,7 +37,7 @@ import {
 } from '../helpers/mock-model';
 import { ROOT } from '../helpers/model';
 import type { Row } from '../helpers/seed';
-import { cents } from '../helpers/seed';
+import { cents, readRows } from '../helpers/seed';
 
 const test = cds.test(ROOT);
 
@@ -285,10 +287,12 @@ describe('mock model run twice on a freshly loaded seed, each time with a newly 
   });
 });
 
-describe('live run with no mock model service listening at the configured address (R7)', () => {
+describe('live run start with no model service listening at the configured address (F-11 AC-27, amends F-10 AC-32)', () => {
   let replay: { calls(): number };
-  let runId: string;
+  let failure: unknown;
   let durationMs: number;
+  let before: { runs: number; steps: number; events: number };
+  let usageBefore: number;
   let restoreHub: () => void;
 
   beforeAll(async () => {
@@ -296,7 +300,17 @@ describe('live run with no mock model service listening at the configured addres
     await setSetting('SCRIPTED', 'false');
     restoreHub = configureMock(await unusedLocalUrl());
     replay = spyOnReplay();
-    ({ runId, durationMs } = await startTestRun());
+    before = await creationCounts();
+    usageBefore = (await readRows('closeworkspace.ModelUsageStats')).length;
+    const began = Date.now();
+    failure = await startRun(startInput(), { now: () => NOW }).then(
+      async ({ settled }) => {
+        await settled;
+        return undefined;
+      },
+      (error: unknown) => error,
+    );
+    durationMs = Date.now() - began;
   });
 
   afterAll(async () => {
@@ -305,39 +319,28 @@ describe('live run with no mock model service listening at the configured addres
     await setSetting('SCRIPTED', 'true');
   });
 
-  it('starts the run (F-10 AC-32)', async () => {
-    expect((await runRow(runId)).ID).toBe(runId);
+  it('refuses the start with status 503 (F-11 AC-27, R7)', () => {
+    expect(failure).toMatchObject({ name: 'RequestError', status: 503 });
   });
 
-  it('ends step 1 FAILED within 15 seconds (F-10 AC-32, R7)', async () => {
-    expect(await stepStatus(runId, 1)).toBe('FAILED');
+  it('refuses the start within 15 seconds (F-11 AC-27, R7)', () => {
     expect(durationMs).toBeLessThan(15000);
   });
 
-  it('writes a FAILED activity entry that the model service could not be reached (F-10 AC-32, R7)', async () => {
-    const failed = (await failedActivities(runId)).filter((row) => row.agent_code === 'CLOSING_ADVISOR');
-    expect(failed).toHaveLength(1);
-    expect(hasTextOf(failed, 'model.serviceUnreachable')).toBe(true);
+  it('says in plain language that the model service could not be reached, so the run did not start (F-11 AC-27, R7)', () => {
+    expect(String((failure as { message?: unknown } | undefined)?.message)).toMatch(textPattern('model.serviceUnreachableAtStart'));
   });
 
-  it('writes no trace event for the failed call (F-10 AC-32, R7)', async () => {
-    expect(await eventsBy(runId, CLOSE_USER)).toEqual([]);
+  it('creates no run, no plan step and no trace event (F-11 AC-27, R7)', async () => {
+    expect(await creationCounts()).toEqual(before);
   });
 
-  it('counts no model call in ModelUsageStats (F-10 AC-32, R7)', async () => {
-    expect(await usageOf(runId)).toEqual([]);
+  it('counts nothing in ModelUsageStats (F-11 AC-27, R13)', async () => {
+    expect((await readRows('closeworkspace.ModelUsageStats')).length).toBe(usageBefore);
   });
 
-  it('does not fall back to the replay adapter (F-10 AC-32, R7)', () => {
+  it('does not fall back to the replay adapter (F-11 AC-27, R7)', () => {
     expect(replay.calls()).toBe(0);
-  });
-
-  it('posts nothing (F-10 AC-32, R7)', async () => {
-    expect(await journalOfRun(runId)).toEqual([]);
-  });
-
-  it('ends the run FAILED (F-10 AC-32, R7)', async () => {
-    expect((await runRow(runId)).status).toBe('FAILED');
   });
 });
 

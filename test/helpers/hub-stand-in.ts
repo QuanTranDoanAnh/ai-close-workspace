@@ -326,11 +326,50 @@ function parseBody(raw: string): CompletionBody {
   }
 }
 
+/**
+ * The answer of the model access lookups the readiness check sends before a live run (F-11 plan, readiness check):
+ * the deployment, the resource group and the model list, each 200 with the stand-in's configuration; `undefined` for
+ * any other request. Lookups are not completion requests and are not recorded in `requests`.
+ */
+function lookupAnswer(method: string, url: string, base: string): unknown {
+  if (method !== 'GET') {
+    return undefined;
+  }
+  const route = url.split('?')[0] ?? '';
+  if (/^\/v2\/lm\/deployments\/[^/]+$/.test(route)) {
+    return {
+      id: HUB_CONFIG.deploymentId,
+      deploymentUrl: `${base}/v2/inference/deployments/${HUB_CONFIG.deploymentId}`,
+      scenarioId: 'orchestration',
+      status: 'RUNNING',
+      targetStatus: 'RUNNING',
+    };
+  }
+  const group = /^\/v2\/admin\/resourceGroups\/([^/]+)$/.exec(route);
+  if (group !== null) {
+    return { resourceGroupId: group[1], status: 'PROVISIONED' };
+  }
+  if (route === '/v2/lm/scenarios/foundation-models/models') {
+    return {
+      count: 1,
+      resources: [{ model: HUB_CONFIG.modelName, executableId: 'stand-in-executable', description: 'Stand-in model.', versions: [] }],
+    };
+  }
+  return undefined;
+}
+
 /** Starts a hub stand-in on 127.0.0.1 with the given replies. */
 export async function startHubStandIn(options: HubStandInOptions): Promise<HubStandIn> {
   const requests: HubRequest[] = [];
   const defaults = options.tokens ?? AC7_TOKENS;
+  let base = '';
   const standIn = await startStandIn((request, response) => {
+    const lookup = lookupAnswer(String(request.method), String(request.url), base);
+    if (lookup !== undefined) {
+      request.resume();
+      send(response, 200, lookup);
+      return;
+    }
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
@@ -342,6 +381,7 @@ export async function startHubStandIn(options: HubStandInOptions): Promise<HubSt
       answer(response, options.replies[consumer]?.[callNo - 1], `req${requests.length}`, defaults);
     });
   });
+  base = standIn.url;
   return {
     ...standIn,
     destination: { url: standIn.url },

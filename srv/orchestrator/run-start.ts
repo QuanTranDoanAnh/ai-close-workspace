@@ -122,9 +122,10 @@ function parseScripted(value: string | undefined): boolean {
 
 /**
  * The model port of the run (AD-07, AD-15): replay when scripted; otherwise the live adapter, which needs a complete
- * hub configuration (AC-15). Refuses with 400 before anything is written; the live factory is never called when scripted.
+ * hub configuration (AC-15) and, when the adapters can check it, a model service that is ready (F-11 Q9). Refuses
+ * before anything is written; the live factory and the readiness check are never called when scripted (F-11 AC-22).
  */
-function modelPortOf(scripted: boolean, adapters: ModelAdapters | undefined): ModelPort {
+async function modelPortOf(scripted: boolean, adapters: ModelAdapters | undefined): Promise<ModelPort> {
   if (scripted) {
     return bindModelPort(true, adapters ?? defaultModelAdapters());
   }
@@ -132,18 +133,25 @@ function modelPortOf(scripted: boolean, adapters: ModelAdapters | undefined): Mo
   if (!hub.ok) {
     throw requestError(400, { key: 'model.hubNotConfigured', args: [hub.missing.join(', ')] });
   }
-  return bindModelPort(false, adapters ?? defaultModelAdapters({ config: hub.config, destination: hub.destination }));
+  const live = adapters ?? defaultModelAdapters({ config: hub.config, destination: hub.destination });
+  if (live.ready !== undefined) {
+    const readiness = await live.ready();
+    if (!readiness.ok) {
+      throw requestError(readiness.status, readiness.text);
+    }
+  }
+  return bindModelPort(false, live);
 }
 
 /**
  * Starts a close run. Refused with 400 unless setting SCRIPTED is 'true' or 'false', and for 'false' unless the hub is
- * configured (F-10 Q4); nothing is written then. Returns once run and plan are stored; `settled` resolves after steps
+ * configured (F-10 Q4) and the readiness check, when there is one, passes (F-11 Q9); nothing is written then. Returns once run and plan are stored; `settled` resolves after steps
  * 1 and 2 have ended and never rejects.
  */
 export async function startRun(input: StartInput, options: StartOptions = {}): Promise<{ runId: string; settled: Promise<void> }> {
   const now = options.now ?? systemNow;
   const scripted = parseScripted(await inTransaction(() => readSetting('SCRIPTED')));
-  const model = modelPortOf(scripted, options.modelAdapters);
+  const model = await modelPortOf(scripted, options.modelAdapters);
   const runId = await createRun(input, now());
   const settled = new Promise<void>((resolve) => {
     setImmediate(() => {

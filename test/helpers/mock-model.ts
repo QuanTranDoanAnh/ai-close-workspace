@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { MockModel, MockModelAnswer, MockModelOptions } from '../../mock-model/server';
+import { startMockModel } from '../../mock-model/server';
 import { ReplayModelAdapter } from '../../srv/adapters/model/replay.adapter';
 import type { StandIn } from './http-stand-in';
 import { startStandIn } from './http-stand-in';
 import type { CompletionBody, StoredEntry } from './hub-stand-in';
-import { STORED_RESPONSES_FILE, readStoredEntries, stringsOf } from './hub-stand-in';
+import { STORED_RESPONSES_FILE, configureHub, readStoredEntries, stringsOf } from './hub-stand-in';
 import { ROOT } from './model';
 
 /**
@@ -13,6 +15,12 @@ import { ROOT } from './model';
  * must not hold, a recording proxy that keeps the requests the live adapter sends to the mock, temporary data files,
  * and spies on the replay adapter. Every address is 127.0.0.1 (TEST-04, AC-36).
  */
+
+/**
+ * The model access the mock knows (F-11 contract, model-data.json): deployment `mock-deployment` in resource group
+ * `default`, serving model `mock-model`. Requests sent to the mock name these values (F-11 decision 5).
+ */
+export const MOCK_CONFIG = { deploymentId: 'mock-deployment', resourceGroup: 'default', modelName: 'mock-model' } as const;
 
 /** The mock's own data file: consumers, tools and token counts (plan, contract). */
 export const MOCK_DATA_FILE = path.join(ROOT, 'mock-model', 'model-data.json');
@@ -123,10 +131,15 @@ export async function startRecordingProxy(target: string): Promise<RecordingProx
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
       const raw = Buffer.concat(chunks).toString('utf8');
+      const method = String(request.method);
+      const group = request.headers['ai-resource-group'];
       const forwarded = fetch(`${target}${String(request.url)}`, {
-        method: String(request.method),
-        headers: { 'content-type': 'application/json' },
-        body: raw,
+        method,
+        headers: {
+          'content-type': 'application/json',
+          ...(typeof group === 'string' && { 'ai-resource-group': group }),
+        },
+        body: method === 'GET' || method === 'HEAD' ? undefined : raw,
       });
       void forwarded.then(
         async (answer) => {
@@ -198,4 +211,165 @@ export function spyOnReplay(): { calls(): number } {
   const select = jest.spyOn(ReplayModelAdapter.prototype, 'selectTools');
   const phrase = jest.spyOn(ReplayModelAdapter.prototype, 'phrase');
   return { calls: () => select.mock.calls.length + phrase.mock.calls.length };
+}
+
+/*
+ * F-11 helpers: the options and records of the realistic mock (plan, mock code interfaces), typed here so that the
+ * tests compile against the F-10 mock until the F-11 mock exists, then read the same fields from it.
+ */
+
+/** The F-11 start options of the mock (plan, `MockModelOptions`). */
+export interface F11MockOptions {
+  port: number;
+  responsesFile?: string;
+  dataFile?: string;
+  scenariosFile?: string;
+  scenario?: string;
+  delays?: boolean;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/** One lookup the mock answered: deployment, resource group or model list (plan, `MockModelLookup`). */
+export interface MockLookup {
+  path: string;
+  status: number;
+}
+
+/** Starts the mock with the F-11 options (scenario, delays, sleep) on 127.0.0.1. */
+export function startMock(options: F11MockOptions): Promise<MockModel> {
+  return startMockModel(options as MockModelOptions);
+}
+
+/** The lookups the mock recorded; a mock that records none fails the test (F-11 plan: `lookups`). */
+export function lookupsOf(mock: MockModel): readonly MockLookup[] {
+  const lookups = (mock as unknown as { lookups?: readonly MockLookup[] }).lookups;
+  if (lookups === undefined) {
+    throw new Error('The mock model service records no lookups');
+  }
+  return lookups;
+}
+
+/** The delay the mock waited before an answer, as it recorded it (F-11 plan: `answers[].delayMs`). */
+export function delayOf(answer: MockModelAnswer): number | undefined {
+  return (answer as unknown as { delayMs?: number }).delayMs;
+}
+
+/** A `sleep` that records each requested delay and resolves at once, so that no test waits (F-11 AC-25). */
+export function sleepRecorder(): { sleep: (ms: number) => Promise<void>; calls: number[] } {
+  const calls: number[] = [];
+  return {
+    calls,
+    sleep: (ms: number) => {
+      calls.push(ms);
+      return Promise.resolve();
+    },
+  };
+}
+
+/** The delay of each key in the mock's data file (F-11 contract). */
+export function dataDelays(): Record<string, number> {
+  const tokens = (readMockData() as unknown as { tokens: { consumer: string; stepSeqNo: number; callNo: number; delayMs?: number }[] })
+    .tokens;
+  return Object.fromEntries(tokens.map((entry) => [`${entry.consumer}/${entry.stepSeqNo}/${entry.callNo}`, Number(entry.delayMs)]));
+}
+
+/** Hub configuration of the mock-model profile, pointed at `url`, with parts of the model access replaced. */
+export function configureMock(url: string, parts: { deploymentId?: string; resourceGroup?: string; modelName?: string } = {}): () => void {
+  return configureHub({ credentials: undefined, mockServiceUrl: url, ...MOCK_CONFIG, ...parts });
+}
+
+/** The tools each storyline consumer offers, by which the mock tells the consumer. */
+const CONSUMER_TOOLS: Record<string, string[]> = {
+  CLOSING_ADVISOR: ['listClosingTasks'],
+  ACCRUALS: ['listUninvoicedReceipts', 'buildAccrualEntry', 'requestPosting'],
+};
+
+/** The completion path of a deployment. */
+export function completionPath(deploymentId: string = MOCK_CONFIG.deploymentId): string {
+  return `/v2/inference/deployments/${deploymentId}/v2/completion`;
+}
+
+/**
+ * A minimal completion request body for a call key `CONSUMER/step/call`: the consumer's tools, the model name and
+ * `call - 1` earlier assistant messages with tool calls, which is how the mock numbers the call.
+ */
+export function completionRequest(key: string, modelName: string = MOCK_CONFIG.modelName): string {
+  const [consumer = '', , call = '1'] = key.split('/');
+  const history = Array.from({ length: Number(call) - 1 }, (_unused, n) => [
+    { role: 'assistant', content: '', tool_calls: [{ id: `c${n}`, type: 'function', function: { name: 'x', arguments: '{}' } }] },
+    { role: 'tool', tool_call_id: `c${n}`, content: '[]' },
+  ]).flat();
+  const tools = (CONSUMER_TOOLS[consumer] ?? []).map((name) => ({ type: 'function', function: { name, parameters: { type: 'object' } } }));
+  return JSON.stringify({
+    config: {
+      modules: { prompt_templating: { prompt: { template: [{ role: 'user', content: 'Work.' }], tools }, model: { name: modelName } } },
+    },
+    messages_history: history,
+  });
+}
+
+/** An answer of the mock read directly over HTTP. */
+export interface DirectAnswer {
+  status: number;
+  contentType: string;
+  text: string;
+  body: unknown;
+  headers: Headers;
+}
+
+/** Sends one request to the mock; `resourceGroup` null leaves the `AI-Resource-Group` header out. */
+export async function sendToMock(
+  base: string,
+  path: string,
+  init: { method?: string; body?: string; resourceGroup?: string | null; accept?: string } = {},
+): Promise<DirectAnswer> {
+  const group = init.resourceGroup === undefined ? MOCK_CONFIG.resourceGroup : init.resourceGroup;
+  const response = await fetch(`${base}${path}`, {
+    method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
+    headers: {
+      accept: init.accept ?? 'application/json',
+      ...(group !== null && { 'ai-resource-group': group }),
+      ...(init.body !== undefined && { 'content-type': 'application/json' }),
+    },
+    body: init.body,
+  });
+  const text = await response.text();
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = undefined;
+  }
+  return { status: response.status, contentType: response.headers.get('content-type') ?? '', text, body, headers: response.headers };
+}
+
+/** Sends the completion request of a key to the mock. */
+export function sendCompletion(
+  base: string,
+  key: string,
+  init: { deploymentId?: string; modelName?: string; resourceGroup?: string | null } = {},
+): Promise<DirectAnswer> {
+  return sendToMock(base, completionPath(init.deploymentId), {
+    body: completionRequest(key, init.modelName),
+    resourceGroup: init.resourceGroup,
+  });
+}
+
+/** Starts the mock, or returns the error it was refused with; a mock that starts is closed again at once (F-11 AC-21). */
+export async function startRefusal(options: F11MockOptions): Promise<Error | undefined> {
+  try {
+    const mock = await startMock(options);
+    await mock.close();
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+}
+
+/** Writes a scenarios file to a temporary folder; `remove` deletes it. */
+export function writeScenariosFile(scenarios: Record<string, unknown[]>): { file: string; remove(): void } {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mock-model-scenarios-'));
+  const file = path.join(folder, 'scenarios.json');
+  fs.writeFileSync(file, JSON.stringify({ note: 'Test scenarios.', scenarios }, null, 2), 'utf8');
+  return { file, remove: () => fs.rmSync(folder, { recursive: true, force: true }) };
 }

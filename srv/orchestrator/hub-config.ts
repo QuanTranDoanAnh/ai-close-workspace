@@ -2,7 +2,7 @@
  * Configuration of the generative AI hub (F-10 Q2, Q4, decision 3): read from cds.env.requires.generativeAiHub.
  * The binding is only checked to be present; its fields are never read. deploymentId and modelName come from the
  * local hybrid profile of the user. A mockServiceUrl (profile mock-model) stands in for the binding and wins over it;
- * the address is not probed (F-10 AC-15, AC-28, AC-32).
+ * the address is probed by the readiness check before a live run is created (F-11 Q9, decision 6; F-10 AC-15).
  */
 import cds from '@sap/cds';
 import type { OrchestrationConfig } from '../adapters/model/orchestration.adapter';

@@ -17,10 +17,28 @@ function portFromArguments(args: string[]): number {
   return port;
 }
 
-startMockModel({ port: portFromArguments(process.argv.slice(2)) }).then(
-  (model) => LOG.info(`mock model service started at ${model.url}`),
-  (error: unknown) => {
-    LOG.error(`mock model service could not start: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 1;
-  },
-);
+/** The scenario from the command-line argument `--scenario <name>`, or none. */
+function scenarioFromArguments(args: string[]): string | undefined {
+  const index = args.indexOf('--scenario');
+  if (index < 0) {
+    return undefined;
+  }
+  const scenario = args[index + 1];
+  if (scenario === undefined || scenario.startsWith('--')) {
+    throw new Error('--scenario needs a scenario name');
+  }
+  return scenario;
+}
+
+/** Starts the mock with delays on unless `--no-delay` is given; any problem ends the process with exit code 1. */
+async function main(args: string[]): Promise<void> {
+  const scenario = scenarioFromArguments(args);
+  const delays = !args.includes('--no-delay');
+  const model = await startMockModel({ port: portFromArguments(args), scenario, delays });
+  LOG.info(`mock model service started at ${model.url}, scenario ${scenario ?? 'none'}, delays ${delays ? 'on' : 'off'}`);
+}
+
+main(process.argv.slice(2)).catch((error: unknown) => {
+  LOG.error(`mock model service could not start: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+});
