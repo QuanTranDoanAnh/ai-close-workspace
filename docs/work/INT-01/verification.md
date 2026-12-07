@@ -7,7 +7,7 @@ date: 2026-12-07
 
 # Verification of INT-01
 
-Verdict PASS for AC-1 to AC-30, AC-35 to AC-39. AC-31 to AC-34 are pending manual evidence (plan task 15). AC-40 is pending the main session (STATUS row still `In progress`).
+Verdict PASS for AC-1 to AC-40. AC-1 to AC-30 and AC-35 to AC-39 by tests and checks; AC-31 to AC-34 and AC-24 by the manual walkthrough of the user on 2026-12-07 (plan task 15); AC-40 by the main session.
 
 ## Acceptance criteria
 
@@ -26,10 +26,14 @@ Test names carry `(INT-01 AC-n)`; files are under `test/`.
 | AC-21 | Met in the UI; not on the server | UI blocks a second submit: `app/workspace/webapp/controller/App.controller.ts:263` (`canSend`, `isSending`), text kept on failure (`:290-296`), cleared on success (`:277`); `test/app/workspace/formatter-send.test.ts`. A second sequential start is refused by Q9 (AC-25 tests). Two concurrent requests are not guarded or tested; see notes. |
 | AC-23, AC-26, AC-37 | Met | `npm run test:ui`: PASS 7/7 including `ConversationJourney.ts`. |
 | AC-27 | Met | `policy/message-match.test.ts`, `mock-model/classification.test.ts` with `test/fixtures/classification-phrasings.ts` (32 close, 32 out-of-scope). |
-| AC-31 to AC-34 | Pending manual evidence | Plan task 15. The announcement call exists at `App.controller.ts:310` (`InvisibleMessage`, Polite); `view.xml:158` sets busy on the Conversation page. Not a failure. |
+| AC-24 (on screen) | Met | Manual walkthrough by the user, 2026-12-07, on `main` @ 33f5def with `npm run mock-model` and `npm run watch:mock-model`: September selected, storyline goal submitted, "choose New first" reply, no new run, History count unchanged. |
+| AC-31 | Met | Manual walkthrough by the user, 2026-12-07, model service delays on: busy indication on the Conversation until the reply arrived, no blank pane. Code: `view.xml:158` (busy), `App.controller.ts:310`. |
+| AC-32 | Met | Manual walkthrough by the user, 2026-12-07, with a screen reader: the new assistant reply was announced once (`InvisibleMessage`, Polite, `App.controller.ts:310`). |
+| AC-33 | Met | Manual walkthrough by the user, 2026-12-07, keyboard only: New, input, Enter, suggested prompt all reachable; focus visible; input has an accessible label. |
+| AC-34 | Met | Manual walkthrough by the user, 2026-12-07: `sap_horizon_dark`, `sap_horizon_hcb`, `sap_horizon_hcw`, cozy (touch emulation) and compact, and 360 px paging all readable and usable. Screenshots were not added to `docs/40_screenshots/INT-01/`; the result rests on the user's report. |
 | AC-35 | Met | `lint:i18n` 0 findings; `conversation/conversation-texts.test.ts`; grep for SAP and Joule in the app and service i18n files finds only the "Not an SAP product" notice. |
 | AC-36 | Met | Plan lists an article per element; `docs/fiori-deviations.md` is not in the diff. |
-| AC-40 | Pending | Commit subjects conform (`feat(conversation): ...`, `docs(docs): ...`); branch name conforms; STATUS row still `In progress` (main session sets `Done`). |
+| AC-40 | Met | Commit subjects conform (`feat(conversation): ...`, `docs(docs): ...`); branch name conforms; STATUS row set to `Done` by the main session on 2026-12-07. |
 
 ## Behavioural rules
 
@@ -65,4 +69,3 @@ None.
 ## Notes (not blocking)
 
 - AC-21 server side: `handleMessage` reads the unfinished runs (`conversation-handler.ts:153`) and then starts the run (`:160`) with no lock. Two concurrent requests that both read before either creates a run would both start one. The UI prevents it and the plan states the gap. A server guard would make R6 hold under concurrency.
-- STATUS row and AC-31 to AC-34 remain for the main session.
