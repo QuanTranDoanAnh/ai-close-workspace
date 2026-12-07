@@ -5,11 +5,11 @@ import MessageBox from 'sap/m/MessageBox';
 import JSONModel from 'sap/ui/model/json/JSONModel';
 import InvisibleMessage from 'sap/ui/core/InvisibleMessage';
 import { InvisibleMessageMode } from 'sap/ui/core/library';
-import type Button from 'sap/m/Button';
 import type Input from 'sap/m/Input';
 import type List from 'sap/m/List';
-import type { ListBase$SelectionChangeEvent } from 'sap/m/ListBase';
+import type { ListBase$ItemPressEvent, ListBase$SelectionChangeEvent } from 'sap/m/ListBase';
 import type ListItemBase from 'sap/m/ListItemBase';
+import type StandardListItem from 'sap/m/StandardListItem';
 import type ResponsiveSplitter from 'sap/ui/layout/ResponsiveSplitter';
 import type DynamicPageTitle from 'sap/f/DynamicPageTitle';
 import type ODataModel from 'sap/ui/model/odata/v4/ODataModel';
@@ -45,6 +45,9 @@ interface TransientMessage {
   createdAt: Date;
 }
 
+/** Where focus goes once an opened run has its data (FE-19): the Workspace after a History selection, the input after a send. */
+type FocusTarget = 'workspace' | 'input';
+
 /**
  * The controller of the three-pane frame: History, Workspace and Conversation (F-06). One element context of the
  * selected run feeds the Workspace and the Conversation, so both panes always show the same run (architecture 5.1).
@@ -58,7 +61,7 @@ export default class App extends BaseController {
   private poller: ChangePoller;
   private selectedRunId: string | undefined;
   private isStoppedBoxOpen = false;
-  private shouldFocusWorkspace = false;
+  private focusAfterRunLoad: FocusTarget | undefined;
 
   public override onInit(): void {
     this.setModel(
@@ -104,7 +107,7 @@ export default class App extends BaseController {
     const context = event.getParameter('listItem')?.getBindingContext() as Context | undefined;
     const runId = context?.getProperty('ID') as string | undefined;
     if (runId) {
-      this.shouldFocusWorkspace = true;
+      this.focusAfterRunLoad = 'workspace';
       this.getRouter().navTo('run', { runId });
     }
   }
@@ -116,10 +119,13 @@ export default class App extends BaseController {
     this.getMessageInput().focus();
   }
 
-  /** A suggested prompt only fills the input; the controller sends it (INT-01 Q8 d, intent 9.3). */
-  public onSuggestedPromptPress(event: Event): void {
-    this.setViewProperty('draft', (event.getSource() as Button).getText());
-    this.getMessageInput().focus();
+  /** A suggested prompt only fills the input with its full text; the controller sends it (INT-01 Q8 d, intent 9.3). */
+  public onSuggestedPromptsListItemPress(event: ListBase$ItemPressEvent): void {
+    const item = event.getParameter('listItem') as StandardListItem | undefined;
+    if (item) {
+      this.setViewProperty('draft', item.getTitle());
+      this.getMessageInput().focus();
+    }
   }
 
   public onMessageInputSubmit(): void {
@@ -187,15 +193,18 @@ export default class App extends BaseController {
       }
       return;
     }
-    if (this.shouldFocusWorkspace) {
-      this.shouldFocusWorkspace = false;
+    const target = this.focusAfterRunLoad;
+    this.focusAfterRunLoad = undefined;
+    if (target === 'workspace') {
       (this.byId('workspaceDynamicPageTitle') as DynamicPageTitle).focus();
+    } else if (target === 'input') {
+      this.getMessageInput().focus();
     }
   }
 
   private showNoRun(): void {
     this.selectedRunId = undefined;
-    this.shouldFocusWorkspace = false;
+    this.focusAfterRunLoad = undefined;
     this.clearTransientConversation();
     this.setViewProperty('hasRun', false);
     this.setRunBusy(false);
@@ -255,7 +264,8 @@ export default class App extends BaseController {
 
   /**
    * Sends the typed text once (INT-01 AC-21): a started run is opened, any other reply is shown in the transient feed;
-   * a failure is shown above the input and the text stays (D1). Every reply is announced once (FD-14).
+   * a failure is shown above the input and the text stays (D1). Every reply is announced once (FD-14). Focus returns to
+   * the input, ready for the next message; for an opened run once its data is shown, otherwise at once (FE-19).
    */
   private async sendDraft(): Promise<void> {
     const view = this.getModel('view') as JSONModel;
@@ -271,12 +281,15 @@ export default class App extends BaseController {
     }) as ODataContextBinding;
     binding.setParameter('runID', runId ?? null);
     binding.setParameter('text', text);
+    let isRunOpened = false;
     try {
       // The action has no entity set, so invoke() gives no return value context; the result sits in the bound context.
       await binding.invoke();
       const reply = (await binding.getBoundContext().requestObject()) as SentReply;
       this.setViewProperty('draft', '');
       if (reply.run_ID) {
+        isRunOpened = reply.run_ID !== runId;
+        this.focusAfterRunLoad = isRunOpened ? 'input' : undefined;
         this.getHistoryBinding().refresh();
         this.getRouter().navTo('run', { runId: reply.run_ID });
       } else {
@@ -290,6 +303,9 @@ export default class App extends BaseController {
     } finally {
       binding.destroy();
       this.setViewProperty('isSending', false);
+      if (!isRunOpened) {
+        this.getMessageInput().focus();
+      }
     }
   }
 

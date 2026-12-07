@@ -167,7 +167,7 @@
             <List
               id="conversationList"
               showSeparators="Inner"
-              visible="{= ${view>/hasRun} || ${view>/transientMessages}.length === 0 }"
+              visible="{view>/hasRun}"
               items="{
                 path: 'messages',
                 parameters: { $select: 'seqNo,role,text,createdAt', $orderby: 'seqNo' },
@@ -179,8 +179,8 @@
                 <IllustratedMessage
                   id="conversationIllustratedMessage"
                   illustrationType="sapIllus-NoData"
-                  title="{= ${view>/hasRun} ? ${i18n>conversation.noMessagesTitle} : ${i18n>conversation.emptyTitle} }"
-                  description="{= ${view>/hasRun} ? ${i18n>conversation.noMessagesText} : ${i18n>conversation.emptyText} }"
+                  title="{i18n>conversation.noMessagesTitle}"
+                  description="{i18n>conversation.noMessagesText}"
                   visible="{= !${view>/messagesBusy} }"
                 />
               </noData>
@@ -199,7 +199,7 @@
             <List
               id="transientConversationList"
               showSeparators="Inner"
-              visible="{= ${view>/transientMessages}.length > 0 }"
+              visible="{= !${view>/hasRun} }"
               items="{ path: 'view>/transientMessages', templateShareable: false }"
             >
               <noData>
@@ -225,29 +225,34 @@
             <VBox id="messageComposerVBox" class="sapUiSmallMargin">
               <VBox id="suggestedPromptsVBox" visible="{= !${view>/hasRun} }" class="sapUiTinyMarginBottom">
                 <Label id="suggestedPromptsLabel" text="{i18n>conversation.promptsLabel}" />
-                <HBox id="suggestedPromptsHBox" wrap="Wrap">
-                  <Button
-                    id="storylinePromptButton"
-                    text="{i18n>conversation.promptStoryline}"
-                    type="Transparent"
-                    ariaDescribedBy="suggestedPromptsLabel"
-                    press=".onSuggestedPromptPress"
-                  />
-                  <Button
-                    id="closeOctoberPromptButton"
-                    text="{i18n>conversation.promptCloseOctober}"
-                    type="Transparent"
-                    ariaDescribedBy="suggestedPromptsLabel"
-                    press=".onSuggestedPromptPress"
-                  />
-                  <Button
-                    id="startClosePromptButton"
-                    text="{i18n>conversation.promptStartClose}"
-                    type="Transparent"
-                    ariaDescribedBy="suggestedPromptsLabel"
-                    press=".onSuggestedPromptPress"
-                  />
-                </HBox>
+                <List
+                  id="suggestedPromptsList"
+                  showSeparators="None"
+                  backgroundDesign="Transparent"
+                  ariaLabelledBy="suggestedPromptsLabel"
+                  itemPress=".onSuggestedPromptsListItemPress"
+                >
+                  <items>
+                    <StandardListItem
+                      id="storylinePromptStandardListItem"
+                      title="{i18n>conversation.promptStoryline}"
+                      type="Active"
+                      wrapping="true"
+                    />
+                    <StandardListItem
+                      id="closeOctoberPromptStandardListItem"
+                      title="{i18n>conversation.promptCloseOctober}"
+                      type="Active"
+                      wrapping="true"
+                    />
+                    <StandardListItem
+                      id="startClosePromptStandardListItem"
+                      title="{i18n>conversation.promptStartClose}"
+                      type="Active"
+                      wrapping="true"
+                    />
+                  </items>
+                </List>
               </VBox>
               <MessageStrip
                 id="sendErrorMessageStrip"

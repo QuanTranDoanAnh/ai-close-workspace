@@ -227,13 +227,13 @@ export default class AppPage extends Opa5 {
     return this;
   }
 
-  /** Presses a suggested prompt button, given by its view-local ID. */
-  iChooseTheSuggestedPrompt(buttonId: string): this {
+  /** Presses a suggested prompt, given by the view-local ID of its list item. */
+  iChooseTheSuggestedPrompt(itemId: string): this {
     this.waitFor({
       viewName: VIEW_NAME,
-      id: buttonId,
+      id: itemId,
       actions: new Press(),
-      errorMessage: `The suggested prompt ${buttonId} is not shown`,
+      errorMessage: `The suggested prompt ${itemId} is not shown`,
     });
     return this;
   }
@@ -281,7 +281,7 @@ export default class AppPage extends Opa5 {
     });
     this.waitFor({
       viewName: VIEW_NAME,
-      id: 'conversationIllustratedMessage',
+      id: 'transientConversationIllustratedMessage',
       matchers: new I18NText({ propertyName: 'description', key: 'conversation.emptyText' }),
       success: () => Opa5.assert.ok(true, 'The Conversation shows its empty state'),
       errorMessage: 'The Conversation does not show its empty state',

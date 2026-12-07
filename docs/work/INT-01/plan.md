@@ -104,14 +104,14 @@ Examples exist for all eight intents, including out-of-scope sentences (weather,
 
 | Key | Type | Text (proposal) |
 |---|---|---|
-| `conversation.inputLabel` | XFLD | `Message to the assistant` |
+| `conversation.inputLabel` | XFLD | `Message to the Assistant` |
 | `conversation.inputPlaceholder` | XFLD | `State a close goal` |
 | `conversation.sendButton` | XBUT | `Send` |
 | `conversation.sendTooltip` | XTOL | `Send to the assistant` |
 | `conversation.promptsLabel` | XFLD | `Suggestions` |
-| `conversation.promptStoryline` | XBUT | `Close October for company code 1010 and show me what is blocking` |
-| `conversation.promptCloseOctober` | XBUT | `Close October for company code 1010` |
-| `conversation.promptStartClose` | XBUT | `Start the month-end close` |
+| `conversation.promptStoryline` | XLST | `Close October for company code 1010 and show me what is blocking` |
+| `conversation.promptCloseOctober` | XLST | `Close October for company code 1010` |
+| `conversation.promptStartClose` | XLST | `Start the month-end close` |
 | `conversation.failedTitle` | XTIT | `Message not processed` (if D1 a) |
 | `history.newButton` | XBUT | `New` |
 | `history.newTooltip` | XTOL | `Start a new run from the conversation` |
@@ -175,7 +175,7 @@ The ui-developer confirms each article name with the `fiori` MCP server before w
 |---|---|---|
 | Message input | Input Field (D3 a) / Feed Input (D3 b) | `sap.m.Input` with `submit`, or `sap.m.FeedInput` |
 | AI entry point (submit) | AI Button (Generative AI design guidelines) | `sap.m.Button`, icon `sap-icon://ai`, type Emphasized (the only emphasised action, FD-08), tooltip |
-| Suggested prompts | Button (transparent buttons), Generative AI design guidelines: prompt suggestions | `sap.m.Button` type Transparent in an `sap.m.HBox`/`Toolbar` with wrap |
+| Suggested prompts | List; Standard List Item; Generative AI design guidelines: prompt suggestions | `sap.m.List` of three `sap.m.StandardListItem`, type Active, `wrapping` on, labelled by the "Suggestions" label |
 | "New" action | Button; Page header actions (Toolbar Overview) | `sap.m.Button` in `Page/headerContent`, icon `sap-icon://add` |
 | Busy state | Busy State / Busy Indicator | control `busy` property on the input area and the Conversation page |
 | Failure reply | Message Strip (D1 a) | `sap.m.MessageStrip` type Error above the input |
@@ -187,6 +187,8 @@ The ui-developer confirms each article name with the `fiori` MCP server before w
 No new entry in `docs/fiori-deviations.md` (AC-36).
 
 ui-developer, tasks 10 to 14 (2026-12-07): the `fiori` and `ui5` MCP servers did not connect in this session, so the article names above are not confirmed by them; they were kept unchanged. Control APIs were checked against `@sapui5/types` 1.148. `conversation.failedTitle` was not added: the Error `MessageStrip` of D1 carries the service text without a title. The send button shows text and the AI icon; its tooltip adds "to the assistant".
+
+ui-developer, Fiori review notes (2026-12-07): the prompts are `StandardListItem`s with `wrapping`, because a `sap.m.Button` cannot wrap and the 63-character storyline prompt truncated at 360 px; pressing an item fills the input with its title. The prompt texts are typed XLST (list items, sentence style, equal to the goal typed). Capitalisation: "assistant" is a common noun, so it is capitalised in the title-case field label (`Message to the Assistant`) and lower case in the sentence-style tooltip and comments. Focus (FE-19): after a failed or transient send it returns to the input at once; after a send that opens a run it goes to the input once the run's data is shown. The Conversation pane shows the stored thread list only with a run selected and the transient list only without one, so each list's `noData` is reachable: the transient list carries the no-run empty state, the stored list the no-messages state. MCP servers still unreachable; article names unconfirmed.
 
 ## Decisions needed
 

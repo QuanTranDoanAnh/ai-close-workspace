@@ -18,7 +18,7 @@ opaTest('New clears the selection, shows the empty states and the defaults (INT-
 });
 
 opaTest('a suggested prompt fills the input and sends nothing (INT-01 AC-26)', function () {
-  onTheApp.iChooseTheSuggestedPrompt('storylinePromptButton');
+  onTheApp.iChooseTheSuggestedPrompt('storylinePromptStandardListItem');
   onTheApp.iShouldSeeTheMessageInput(OCTOBER_RUN.goal);
   onTheApp.iShouldSeeNoRunSelected(OCTOBER_RUN.companyCode, OCTOBER_RUN.fiscalPeriod);
 });
