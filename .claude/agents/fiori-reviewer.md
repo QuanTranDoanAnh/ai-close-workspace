@@ -1,6 +1,7 @@
 ---
 name: fiori-reviewer
 description: Reviews UI changes against the SAP Fiori design rules (FD) and development rules (FE) of the specifications. Read-only on code. Use after any change under app/, in parallel with spec-verifier.
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write
 ---
 

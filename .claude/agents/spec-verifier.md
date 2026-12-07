@@ -1,6 +1,7 @@
 ---
 name: spec-verifier
 description: Independent check of a finished work item against its spec.md - every acceptance criterion needs evidence. Read-only on code. Use after implementation and before a work item is called done.
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write
 ---
 

@@ -29,22 +29,6 @@ Precedence when they disagree: development standards over architecture specifica
 
 Do not read the specifications end to end. Find the section by ID with Grep, then read that section.
 
-## Repository map
-
-```
-app/workspace/     SAPUI5 freestyle, TypeScript (Close Workspace: History, Workspace, Conversation panes)
-app/governance/    Fiori elements (Agent Governance)
-app/admin/         Fiori elements (Demo Administration)
-db/                schema.cds, types.cds, labels.cds, sim-schema.cds, data/, _i18n/
-srv/               <name>-service.cds + .ts, conversation/, orchestrator/, agents/<agent>/,
-                   policy/, impact/, scheduler/, ports/, adapters/<kind>/, _i18n/
-mock-bank/         small REST service for bank statement lines
-mock-model/        small local stand-in for the model completion API
-test/              mirrors srv/, <name>.test.ts
-tools/lint/        the lint kit (do not change without the user's approval)
-docs/              specifications, standards, deviation logs, work items, and the folders below
-```
-
 ## Documents and media
 
 All documents, screenshots and video recordings are stored under `docs/`, in one of these folders:
@@ -61,16 +45,6 @@ All documents, screenshots and video recordings are stored under `docs/`, in one
 Never put documents, screenshots or recordings anywhere else in the repository. The files that existed before this rule (`docs/*.md` and `docs/work/`) stay where they are until the user decides to move them.
 
 ## Commands
-
-```
-npm run lint            all nine lint steps (the same check the Stop hook runs)
-npm run lint:es:fix     ESLint with fixes
-npm run format          Prettier write
-npm run lint:<step>     one step: es, format, types, cds, files, fiori, i18n, btp, ui5
-npm test                Jest: unit and service tests (in-memory SQLite, scripted model)
-npx jest test/policy    one folder or file; prefer this while iterating
-npx cds watch           local run with simulated adapters
-```
 
 Deployment (`mbt`, `cf`) and `git push` are run by the user, not by Claude.
 
