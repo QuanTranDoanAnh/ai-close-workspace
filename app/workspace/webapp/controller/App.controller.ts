@@ -3,6 +3,10 @@ import formatter from '../model/formatter';
 import ChangePoller from '../model/ChangePoller';
 import MessageBox from 'sap/m/MessageBox';
 import JSONModel from 'sap/ui/model/json/JSONModel';
+import InvisibleMessage from 'sap/ui/core/InvisibleMessage';
+import { InvisibleMessageMode } from 'sap/ui/core/library';
+import type Button from 'sap/m/Button';
+import type Input from 'sap/m/Input';
 import type List from 'sap/m/List';
 import type { ListBase$SelectionChangeEvent } from 'sap/m/ListBase';
 import type ListItemBase from 'sap/m/ListItemBase';
@@ -27,6 +31,20 @@ interface DataReceivedParameters {
   error?: { status?: number };
 }
 
+/** The Messages record sendMessage returns: stored with run_ID for a started run, transient without (INT-01 D6, Q6). */
+interface SentReply {
+  run_ID?: string | null;
+  role: string;
+  text: string;
+}
+
+/** A message of the transient feed: shown until the next selection, never stored (INT-01 Q6, D6). */
+interface TransientMessage {
+  role: string;
+  text: string;
+  createdAt: Date;
+}
+
 /**
  * The controller of the three-pane frame: History, Workspace and Conversation (F-06). One element context of the
  * selected run feeds the Workspace and the Conversation, so both panes always show the same run (architecture 5.1).
@@ -44,10 +62,24 @@ export default class App extends BaseController {
 
   public override onInit(): void {
     this.setModel(
-      new JSONModel({ hasRun: false, settingMode: undefined, historyBusy: false, runBusy: false, messagesBusy: false }),
+      new JSONModel({
+        hasRun: false,
+        settingMode: undefined,
+        defaultCompanyCode: undefined,
+        defaultFiscalPeriod: undefined,
+        historyBusy: false,
+        runBusy: false,
+        messagesBusy: false,
+        draft: '',
+        isSending: false,
+        sendError: '',
+        transientMessages: [],
+      }),
       'view',
     );
-    this.readModeSetting();
+    this.readSetting('MODE', 'settingMode');
+    this.readSetting('DEFAULT_COMPANY_CODE', 'defaultCompanyCode');
+    this.readSetting('DEFAULT_FISCAL_PERIOD', 'defaultFiscalPeriod');
 
     this.poller = new ChangePoller({
       readChangeCounter: (runId) => this.readChangeCounter(runId),
@@ -75,6 +107,31 @@ export default class App extends BaseController {
       this.shouldFocusWorkspace = true;
       this.getRouter().navTo('run', { runId });
     }
+  }
+
+  /** "New" clears the selection so that the next message can start a run, and moves focus to the input (INT-01 AC-23). */
+  public onNewRunPress(): void {
+    this.getRouter().navTo('home');
+    this.showNoRun();
+    this.getMessageInput().focus();
+  }
+
+  /** A suggested prompt only fills the input; the controller sends it (INT-01 Q8 d, intent 9.3). */
+  public onSuggestedPromptPress(event: Event): void {
+    this.setViewProperty('draft', (event.getSource() as Button).getText());
+    this.getMessageInput().focus();
+  }
+
+  public onMessageInputSubmit(): void {
+    void this.sendDraft();
+  }
+
+  public onSendPress(): void {
+    void this.sendDraft();
+  }
+
+  public onSendErrorMessageStripClose(): void {
+    this.setViewProperty('sendError', '');
   }
 
   public onHistoryDataRequested(): void {
@@ -107,6 +164,7 @@ export default class App extends BaseController {
       return;
     }
     this.selectedRunId = runId;
+    this.clearTransientConversation();
     this.setRunBusy(true);
     this.setViewProperty('hasRun', true);
     this.getSplitter().bindElement({
@@ -138,6 +196,7 @@ export default class App extends BaseController {
   private showNoRun(): void {
     this.selectedRunId = undefined;
     this.shouldFocusWorkspace = false;
+    this.clearTransientConversation();
     this.setViewProperty('hasRun', false);
     this.setRunBusy(false);
     this.getSplitter().unbindElement();
@@ -194,8 +253,66 @@ export default class App extends BaseController {
     });
   }
 
-  private readModeSetting(): void {
-    const binding = (this.getModel() as ODataModel).bindContext("/Settings('MODE')") as ODataContextBinding;
+  /**
+   * Sends the typed text once (INT-01 AC-21): a started run is opened, any other reply is shown in the transient feed;
+   * a failure is shown above the input and the text stays (D1). Every reply is announced once (FD-14).
+   */
+  private async sendDraft(): Promise<void> {
+    const view = this.getModel('view') as JSONModel;
+    const text = view.getProperty('/draft') as string;
+    if (!this.formatter.canSend.call(this, text, view.getProperty('/isSending') as boolean)) {
+      return;
+    }
+    this.setViewProperty('isSending', true);
+    this.setViewProperty('sendError', '');
+    const runId = this.selectedRunId;
+    const binding = (this.getModel() as ODataModel).bindContext('/sendMessage(...)', undefined, {
+      $$groupId: '$direct',
+    }) as ODataContextBinding;
+    binding.setParameter('runID', runId ?? null);
+    binding.setParameter('text', text);
+    try {
+      // The action has no entity set, so invoke() gives no return value context; the result sits in the bound context.
+      await binding.invoke();
+      const reply = (await binding.getBoundContext().requestObject()) as SentReply;
+      this.setViewProperty('draft', '');
+      if (reply.run_ID) {
+        this.getHistoryBinding().refresh();
+        this.getRouter().navTo('run', { runId: reply.run_ID });
+      } else {
+        this.addTransientMessages(text, reply);
+      }
+      this.announce(reply.text);
+    } catch (error: unknown) {
+      const message = (error as Error).message;
+      this.setViewProperty('sendError', message);
+      this.announce(message);
+    } finally {
+      binding.destroy();
+      this.setViewProperty('isSending', false);
+    }
+  }
+
+  private addTransientMessages(text: string, reply: SentReply): void {
+    const view = this.getModel('view') as JSONModel;
+    const messages = (view.getProperty('/transientMessages') as TransientMessage[]).slice();
+    const now = new Date();
+    messages.push({ role: 'USER', text, createdAt: now }, { role: reply.role, text: reply.text, createdAt: now });
+    view.setProperty('/transientMessages', messages);
+  }
+
+  private clearTransientConversation(): void {
+    this.setViewProperty('transientMessages', []);
+    this.setViewProperty('sendError', '');
+  }
+
+  private announce(text: string): void {
+    InvisibleMessage.getInstance().announce(text, InvisibleMessageMode.Polite);
+  }
+
+  /** Reads one setting of the service's Settings projection into a view model property. */
+  private readSetting(code: string, property: string): void {
+    const binding = (this.getModel() as ODataModel).bindContext(`/Settings('${code}')`) as ODataContextBinding;
     const context = binding.getBoundContext();
     if (!context) {
       return;
@@ -203,8 +320,8 @@ export default class App extends BaseController {
     context
       .requestObject('value')
       .then(
-        (value: unknown) => this.setViewProperty('settingMode', value as string),
-        () => this.setViewProperty('settingMode', undefined),
+        (value: unknown) => this.setViewProperty(property, value as string),
+        () => this.setViewProperty(property, undefined),
       )
       .finally(() => binding.destroy());
   }
@@ -224,6 +341,10 @@ export default class App extends BaseController {
 
   private getSplitter(): ResponsiveSplitter {
     return this.byId('frameResponsiveSplitter') as ResponsiveSplitter;
+  }
+
+  private getMessageInput(): Input {
+    return this.byId('messageInput') as Input;
   }
 
   private getHistoryList(): List {

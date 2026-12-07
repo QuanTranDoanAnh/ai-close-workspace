@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import type {
+  ClassificationRequest,
+  MessageIntent,
   ModelCallFailure,
   ModelCallKey,
   ModelConsumer,
@@ -11,9 +13,49 @@ import type {
   ToolSelection,
   ToolSelectionRequest,
 } from '../../ports/model.port';
+import type { MessageExample } from '../../policy/message-match';
+import { nearestIntent } from '../../policy/message-match';
 
 /** The stored storyline responses, next to this file (F-05 decision 4). */
 export const STORYLINE_RESPONSES_FILE = path.join(__dirname, 'storyline-responses.json');
+
+/** The shared example list of the classification, next to this file; the mock reads it too (INT-01 Q4, D7). */
+export const MESSAGE_EXAMPLES_FILE = path.join(__dirname, 'message-examples.json');
+
+const MESSAGE_INTENTS = [
+  'START_CLOSE_RUN',
+  'ASK_BLOCKERS',
+  'EXPLAIN_PROPOSAL',
+  'SHOW_EVIDENCE',
+  'REQUEST_DECISION',
+  'SUMMARISE',
+  'SCHEDULE_CHECK',
+  'OUT_OF_SCOPE',
+] as const;
+
+const messageExamplesSchema = z.strictObject({
+  note: z.string(),
+  threshold: z.number().gt(0).max(1),
+  tokens: z.strictObject({ inputTokens: z.number().int().positive(), outputTokens: z.number().int().positive() }),
+  examples: z.array(z.strictObject({ intent: z.enum(MESSAGE_INTENTS), text: z.string().trim().min(1) })).min(1),
+});
+
+/** The stored example list of the classification: threshold, stored token counts and examples (INT-01 Q4, D10). */
+export interface MessageExamples {
+  threshold: number;
+  tokens: { inputTokens: number; outputTokens: number };
+  examples: MessageExample[];
+}
+
+/** Reads and validates the shared example list; an invalid file fails at load. */
+export function loadMessageExamples(file: string = MESSAGE_EXAMPLES_FILE): MessageExamples {
+  const result = messageExamplesSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
+  if (!result.success) {
+    throw new Error(`The example list ${file} is not valid: ${z.prettifyError(result.error)}`);
+  }
+  const { threshold, tokens, examples } = result.data;
+  return { threshold, tokens, examples };
+}
 
 const CONSUMERS = ['CLOSING_ADVISOR', 'ACCRUALS', 'INTERCOMPANY', 'CASH_MATCHING', 'RECEIVABLES', 'CONVERSATION'] as const;
 
@@ -120,6 +162,7 @@ export function parseStoredResponses(raw: unknown): StoredResponse[] {
  */
 export class ReplayModelAdapter implements ModelPort {
   private readonly responses: Map<string, StoredResponse>;
+  private examples?: MessageExamples;
 
   constructor(responses?: StoredResponse[]) {
     const list = responses === undefined ? loadStoryline() : parseStoredResponses(responses);
@@ -147,5 +190,12 @@ export class ReplayModelAdapter implements ModelPort {
       return Promise.reject(new ReplayMissError(request.key));
     }
     return Promise.resolve({ value: response.phrasing, ...tokensOf(response) });
+  }
+
+  /** The intent of the nearest stored example, with the stored token counts; no network (INT-01 Q4, T9, D10). */
+  classify(request: ClassificationRequest): Promise<ModelResponse<MessageIntent>> {
+    this.examples ??= loadMessageExamples();
+    const { examples, threshold, tokens } = this.examples;
+    return Promise.resolve({ value: nearestIntent(request.text, examples, threshold), ...tokens });
   }
 }

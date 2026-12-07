@@ -9,6 +9,8 @@ import cds from '@sap/cds';
 import { STORYLINE_RESPONSES_FILE, parseStoredResponses } from '../adapters/model/replay.adapter';
 import type { StoredResponse } from '../adapters/model/replay.adapter';
 import type {
+  ClassificationRequest,
+  MessageIntent,
   ModelCallKey,
   ModelPort,
   ModelResponse,
@@ -109,6 +111,11 @@ class RecordingPort implements ModelPort {
     return response;
   }
 
+  /** Not part of the recorded storyline steps; passed to the live port unrecorded. */
+  classify(request: ClassificationRequest): Promise<ModelResponse<MessageIntent>> {
+    return this.live.classify(request);
+  }
+
   private async timed<T>(call: RecordedCall, work: () => Promise<ModelResponse<T>>): Promise<ModelResponse<T>> {
     this.calls.push(call);
     const began = Date.now();
@@ -130,6 +137,7 @@ class RecordingPort implements ModelPort {
 const NO_REPLAY: ModelPort = {
   selectTools: () => Promise.reject(new Error('A recording run does not replay stored responses.')),
   phrase: () => Promise.reject(new Error('A recording run does not replay stored responses.')),
+  classify: () => Promise.reject(new Error('A recording run does not replay stored responses.')),
 };
 
 async function writeSetting(code: string, value: string | undefined): Promise<void> {

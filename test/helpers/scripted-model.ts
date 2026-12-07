@@ -1,4 +1,6 @@
 import type {
+  ClassificationRequest,
+  MessageIntent,
   ModelConsumer,
   ModelPort,
   ModelResponse,
@@ -26,11 +28,23 @@ export const MATERIAL_DOCUMENTS = [
 ];
 
 /** A model request as the port receives it. */
-export type ModelRequest = ToolSelectionRequest | PhrasingRequest;
+export type ModelRequest = ToolSelectionRequest | PhrasingRequest | ClassificationRequest;
+
+/** The eight values of closeworkspace.MessageIntent, in the order of architecture 5.2. */
+export const MESSAGE_INTENTS: MessageIntent[] = [
+  'START_CLOSE_RUN',
+  'ASK_BLOCKERS',
+  'EXPLAIN_PROPOSAL',
+  'SHOW_EVIDENCE',
+  'REQUEST_DECISION',
+  'SUMMARISE',
+  'SCHEDULE_CHECK',
+  'OUT_OF_SCOPE',
+];
 
 /** One call the double received, with the (possibly faked) clock time it started at. */
 export interface RecordedCall {
-  kind: 'selectTools' | 'phrase';
+  kind: 'selectTools' | 'phrase' | 'classify';
   request: ModelRequest;
   startedAt: number;
 }
@@ -40,6 +54,11 @@ export interface ScriptedModelOptions {
   selections?: Partial<Record<ModelConsumer, ToolSelection[]>>;
   /** Phrasing outputs, answered in order. */
   texts?: string[];
+  /**
+   * Classification answers, in order (INT-01). Typed `unknown` so that a test can script an answer that is not one
+   * of the eight intents, or not a string at all, to check the validation of R7 (INT-01 AC-18).
+   */
+  intents?: unknown[];
   /** Delay of every answer in milliseconds (use fake timers for long delays). The double ignores the abort signal. */
   delayMs?: number;
   /** After the last scripted answer, repeat it instead of failing. */
@@ -103,6 +122,7 @@ export function scriptedModel(options: ScriptedModelOptions = {}): RecordingMode
   const calls: RecordedCall[] = [];
   const selectionCount = new Map<ModelConsumer, number>();
   let phraseCount = 0;
+  let classifyCount = 0;
   const repeatLast = options.repeatLast ?? false;
   const tokens = options.tokens ?? { input: 0, output: 0 };
   return {
@@ -129,6 +149,16 @@ export function scriptedModel(options: ScriptedModelOptions = {}): RecordingMode
       }
       return { value, inputTokens: tokens.input, outputTokens: tokens.output };
     },
+    async classify(request: ClassificationRequest): Promise<ModelResponse<MessageIntent>> {
+      calls.push({ kind: 'classify', request, startedAt: Date.now() });
+      const value = pick(options.intents, classifyCount, repeatLast);
+      classifyCount += 1;
+      await pause(options.delayMs ?? 0);
+      if (value === undefined) {
+        throw new Error(`The scripted model has no classification ${classifyCount}`);
+      }
+      return { value: value as MessageIntent, inputTokens: tokens.input, outputTokens: tokens.output };
+    },
   };
 }
 
@@ -143,6 +173,10 @@ export function throwingModel(): RecordingModel {
     },
     phrase(request: PhrasingRequest): Promise<ModelResponse<string>> {
       calls.push({ kind: 'phrase', request, startedAt: Date.now() });
+      return Promise.reject(new Error('This model adapter must not be called'));
+    },
+    classify(request: ClassificationRequest): Promise<ModelResponse<MessageIntent>> {
+      calls.push({ kind: 'classify', request, startedAt: Date.now() });
       return Promise.reject(new Error('This model adapter must not be called'));
     },
   };
@@ -160,6 +194,10 @@ export function recordingModel(inner: ModelPort): RecordingModel {
     phrase(request: PhrasingRequest): Promise<ModelResponse<string>> {
       calls.push({ kind: 'phrase', request, startedAt: Date.now() });
       return inner.phrase(request);
+    },
+    classify(request: ClassificationRequest): Promise<ModelResponse<MessageIntent>> {
+      calls.push({ kind: 'classify', request, startedAt: Date.now() });
+      return inner.classify(request);
     },
   };
 }

@@ -56,7 +56,16 @@ const ENUMS: { entity: string; element: string; values: string[] }[] = [
   {
     entity: 'Settings',
     element: 'code',
-    values: ['AUTO_POST_LIMIT', 'CUSTOMER_RULE', 'MODE', 'SCRIPTED', 'SCENE', 'PNL_ACCOUNT_RANGES'],
+    values: [
+      'AUTO_POST_LIMIT',
+      'CUSTOMER_RULE',
+      'MODE',
+      'SCRIPTED',
+      'SCENE',
+      'PNL_ACCOUNT_RANGES',
+      'DEFAULT_COMPANY_CODE',
+      'DEFAULT_FISCAL_PERIOD',
+    ],
   },
   { entity: 'Agents', element: 'code', values: ['CLOSING_ADVISOR', 'ACCRUALS', 'INTERCOMPANY', 'CASH_MATCHING', 'RECEIVABLES'] },
   {

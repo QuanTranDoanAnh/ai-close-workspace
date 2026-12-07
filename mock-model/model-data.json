@@ -13,5 +13,14 @@
     { "consumer": "ACCRUALS", "stepSeqNo": 2, "callNo": 2, "inputTokens": 1480, "outputTokens": 196, "delayMs": 3200 },
     { "consumer": "ACCRUALS", "stepSeqNo": 2, "callNo": 3, "inputTokens": 2950, "outputTokens": 240, "delayMs": 3800 },
     { "consumer": "ACCRUALS", "stepSeqNo": 2, "callNo": 4, "inputTokens": 3610, "outputTokens": 9, "delayMs": 900 }
-  ]
+  ],
+  "classification": {
+    "consumer": "CONVERSATION",
+    "stepSeqNo": 1,
+    "callNo": 1,
+    "tool": "classifyMessage",
+    "inputTokens": 210,
+    "outputTokens": 8,
+    "delayMs": 1100
+  }
 }

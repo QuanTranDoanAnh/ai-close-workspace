@@ -206,11 +206,12 @@ export function writeMockFiles(changes: { dropResponse?: string[]; dropTokens?: 
   };
 }
 
-/** Spies on both methods of the replay adapter; the run must call neither (AC-28, AC-32). */
+/** Spies on the three methods of the replay adapter; a live run or message must call none (AC-28, AC-32; INT-01 AC-5). */
 export function spyOnReplay(): { calls(): number } {
   const select = jest.spyOn(ReplayModelAdapter.prototype, 'selectTools');
   const phrase = jest.spyOn(ReplayModelAdapter.prototype, 'phrase');
-  return { calls: () => select.mock.calls.length + phrase.mock.calls.length };
+  const classify = jest.spyOn(ReplayModelAdapter.prototype, 'classify');
+  return { calls: () => select.mock.calls.length + phrase.mock.calls.length + classify.mock.calls.length };
 }
 
 /*

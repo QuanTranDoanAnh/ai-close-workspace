@@ -7,6 +7,9 @@
     "input-filter-accruals-2-1": [{ "key": "ACCRUALS/2/1", "failure": "INPUT_FILTER" }],
     "output-filter-accruals-2-1": [{ "key": "ACCRUALS/2/1", "failure": "OUTPUT_FILTER" }],
     "malformed-reply-accruals-2-3": [{ "key": "ACCRUALS/2/3", "failure": "MALFORMED_REPLY" }],
-    "figure-in-tool-call-accruals-2-3": [{ "key": "ACCRUALS/2/3", "failure": "FIGURE_IN_TOOL_CALL", "addInput": { "amount": "48000.00" } }]
+    "figure-in-tool-call-accruals-2-3": [{ "key": "ACCRUALS/2/3", "failure": "FIGURE_IN_TOOL_CALL", "addInput": { "amount": "48000.00" } }],
+    "server-error-conversation-1-1": [{ "key": "CONVERSATION/1/1", "failure": "SERVER_ERROR" }],
+    "slow-reply-conversation-1-1": [{ "key": "CONVERSATION/1/1", "failure": "SLOW_REPLY", "delayMs": 16000 }],
+    "malformed-reply-conversation-1-1": [{ "key": "CONVERSATION/1/1", "failure": "MALFORMED_REPLY" }]
   }
 }

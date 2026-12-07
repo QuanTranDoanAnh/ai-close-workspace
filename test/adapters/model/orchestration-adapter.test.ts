@@ -3,12 +3,23 @@ import { z } from 'zod';
 import { OrchestrationModelAdapter } from '../../../srv/adapters/model/orchestration.adapter';
 import { accrualsAgent } from '../../../srv/agents/accruals/accruals.agent';
 import { callPhrasing } from '../../../srv/orchestrator/model-calls';
-import type { ModelCallKey, PhrasingRequest, ToolDescription, ToolSelectionRequest, TranscriptEntry } from '../../../srv/ports/model.port';
+import type {
+  ClassificationRequest,
+  ModelCallKey,
+  PhrasingRequest,
+  ToolDescription,
+  ToolSelectionRequest,
+  TranscriptEntry,
+} from '../../../srv/ports/model.port';
+import { STORYLINE_GOAL } from '../../fixtures/classification-phrasings';
+import { EMAIL_PATTERN, TIMESTAMP_PATTERN, UUID_PATTERN } from '../../helpers/conversation';
 import { createRun } from '../../helpers/close-run';
 import { unusedLocalUrl } from '../../helpers/http-stand-in';
 import type { HubRequest, HubStandIn } from '../../helpers/hub-stand-in';
 import {
+  AC7_TOKENS,
   HUB_CONFIG,
+  classifyReply,
   finalReply,
   hangReply,
   httpErrorReply,
@@ -24,7 +35,7 @@ import {
   toolNamesOf,
 } from '../../helpers/hub-stand-in';
 import { ROOT } from '../../helpers/model';
-import { MATERIAL_DOCUMENTS } from '../../helpers/scripted-model';
+import { MATERIAL_DOCUMENTS, MESSAGE_INTENTS } from '../../helpers/scripted-model';
 
 const test = cds.test(ROOT);
 
@@ -364,6 +375,166 @@ describe('callPhrasing through the live adapter (architecture 5.4; R4, R13)', ()
     expect(hub.requests).toHaveLength(2);
     for (const request of hub.requests) {
       expect(request.raw).not.toMatch(/48,?200(\.00)?|25,?000(\.00)?/);
+    }
+  });
+});
+
+const CONVERSATION_KEY: ModelCallKey = { consumer: 'CONVERSATION', stepSeqNo: 1, callNo: 1 };
+
+function classification(text: string = STORYLINE_GOAL, signal: AbortSignal = new AbortController().signal): ClassificationRequest {
+  return { key: CONVERSATION_KEY, text, intents: [...MESSAGE_INTENTS], signal };
+}
+
+/** Classifies once against a stand-in hub with the given replies and returns the outcome and the requests. */
+async function classifyOn(
+  replies: Parameters<typeof startHubStandIn>[0]['replies'],
+): Promise<{ result: unknown; failure: unknown; requests: HubRequest[] }> {
+  const hub = await startHubStandIn({ replies });
+  try {
+    const outcome = await adapterOn(hub)
+      .classify(classification())
+      .then(
+        (result) => ({ result, failure: undefined }),
+        (failure: unknown) => ({ result: undefined, failure }),
+      );
+    return { ...outcome, requests: [...hub.requests] };
+  } finally {
+    await hub.close();
+  }
+}
+
+/** The first tool of a classification request: its strict flag, parameter names and sorted intent enum. */
+function classificationTool(request: HubRequest | undefined): { strict: unknown; parameterNames: string[]; intentEnum: unknown[] } {
+  const tool = modulesOf(request?.body ?? {}).prompt_templating?.prompt?.tools?.[0];
+  const properties = (tool?.function.parameters as { properties?: Record<string, { enum?: unknown[] }> } | undefined)?.properties ?? {};
+  return {
+    strict: tool?.function.strict,
+    parameterNames: Object.keys(properties),
+    intentEnum: [...(properties.intent?.enum ?? [])].sort(),
+  };
+}
+
+describe('OrchestrationModelAdapter.classify: the classification request (INT-01 plan, live request shape; R8)', () => {
+  let request: HubRequest | undefined;
+
+  beforeAll(async () => {
+    const { requests } = await classifyOn({ CONVERSATION: [classifyReply('START_CLOSE_RUN')] });
+    request = requests[0];
+  });
+
+  it('posts to the completion endpoint of the configured deployment with the configured resource group (INT-01 AC-5)', () => {
+    expect([request?.path.includes(`/inference/deployments/${HUB_CONFIG.deploymentId}/`), request?.headers['ai-resource-group']]).toEqual([
+      true,
+      HUB_CONFIG.resourceGroup,
+    ]);
+  });
+
+  it('offers exactly one function tool, classifyMessage (INT-01 plan, Q2)', () => {
+    expect(toolNamesOf(request?.body ?? {})).toEqual(['classifyMessage']);
+  });
+
+  it('gives classifyMessage one strict parameter intent whose enum is the eight message intents (INT-01 AC-18, Q2, R4)', () => {
+    const tool = classificationTool(request);
+    expect([tool.strict, tool.parameterNames, tool.intentEnum]).toEqual([true, ['intent'], [...MESSAGE_INTENTS].sort()]);
+  });
+
+  it('sends the typed text as the user message (INT-01 AC-28)', () => {
+    const userMessages = messagesOf(request?.body ?? {}).filter((message) => message.role === 'user');
+    expect(userMessages.map((message) => stringsOf(message.content))).toEqual([STORYLINE_GOAL]);
+  });
+
+  it('switches input and output filtering on (INT-01 AC-28, R8)', () => {
+    const filtering = modulesOf(request?.body ?? {}).filtering;
+    expect([(filtering?.input?.filters?.length ?? 0) > 0, (filtering?.output?.filters?.length ?? 0) > 0]).toEqual([true, true]);
+  });
+
+  it('sends no UUID, no e-mail address and no time stamp (INT-01 AC-28, R8)', () => {
+    expect(request).toBeDefined();
+    const sent = request?.raw ?? '';
+    expect([UUID_PATTERN.test(sent), EMAIL_PATTERN.test(sent), TIMESTAMP_PATTERN.test(sent)]).toEqual([false, false, false]);
+  });
+
+  it('sends no user, permission snapshot or run (INT-01 AC-28, R8)', () => {
+    expect(request).toBeDefined();
+    expect(request?.raw ?? '').not.toMatch(/controller|authSnapshot|companyCodes|permission|run_?ID/i);
+  });
+
+  it('sends no placeholder values (INT-01 AC-28, R4)', () => {
+    expect(request).toBeDefined();
+    expect(request?.body.placeholder_values ?? {}).toEqual({});
+  });
+});
+
+describe('OrchestrationModelAdapter.classify: the answer (INT-01 Q2; R4, R7, R13)', () => {
+  it('returns the intent of the classifyMessage call (INT-01 AC-5)', async () => {
+    const { result } = await classifyOn({ CONVERSATION: [classifyReply('OUT_OF_SCOPE')] });
+    expect((result as { value?: unknown } | undefined)?.value).toBe('OUT_OF_SCOPE');
+  });
+
+  it('returns the token counts the hub reports: 1,200 and 85 (INT-01 AC-5, R13)', async () => {
+    const { result } = await classifyOn({ CONVERSATION: [classifyReply('START_CLOSE_RUN')] });
+    expect(result).toMatchObject({ inputTokens: AC7_TOKENS.input, outputTokens: AC7_TOKENS.output });
+  });
+
+  it('sends one request per classification (INT-01 AC-16)', async () => {
+    const { requests } = await classifyOn({ CONVERSATION: [classifyReply('START_CLOSE_RUN'), classifyReply('START_CLOSE_RUN')] });
+    expect(requests).toHaveLength(1);
+  });
+
+  it('rejects an intent outside the list as an invalid answer (INT-01 AC-18, R7)', async () => {
+    const { failure, requests } = await classifyOn({ CONVERSATION: [classifyReply('BOOK_FLIGHT')] });
+    expect([failure, requests.length]).toMatchObject([{ text: { key: 'model.answerInvalid' } }, 1]);
+  });
+
+  it('rejects classifyMessage arguments that are not valid JSON as an invalid answer (INT-01 AC-18, R7)', async () => {
+    const { failure, requests } = await classifyOn({ CONVERSATION: [malformedReply('classifyMessage', '{"intent": "START_CLOSE_RUN"')] });
+    expect([failure, requests.length]).toMatchObject([{ text: { key: 'model.answerInvalid' } }, 1]);
+  });
+
+  it('rejects a text answer without a tool call as an invalid answer (INT-01 AC-18, R7)', async () => {
+    const { failure, requests } = await classifyOn({ CONVERSATION: [textReply('START_CLOSE_RUN')] });
+    expect([failure, requests.length]).toMatchObject([{ text: { key: 'model.answerInvalid' } }, 1]);
+  });
+
+  it('rejects two classifyMessage calls in one answer as an invalid answer (INT-01 AC-18, R7)', async () => {
+    const twoCalls = toolCallsReply(
+      { tool: 'classifyMessage', input: { intent: 'START_CLOSE_RUN' } },
+      { tool: 'classifyMessage', input: { intent: 'OUT_OF_SCOPE' } },
+    );
+    const { failure, requests } = await classifyOn({ CONVERSATION: [twoCalls] });
+    expect([failure, requests.length]).toMatchObject([{ text: { key: 'model.answerInvalid' } }, 1]);
+  });
+
+  it('rejects a call of another tool as an invalid answer (INT-01 AC-18, R7)', async () => {
+    const otherTool = toolCallsReply({ tool: 'requestPosting', input: { intent: 'START_CLOSE_RUN' } });
+    const { failure, requests } = await classifyOn({ CONVERSATION: [otherTool] });
+    expect([failure, requests.length]).toMatchObject([{ text: { key: 'model.answerInvalid' } }, 1]);
+  });
+
+  it('rejects an HTTP 500 as a failed model call naming status 500, with one request: no retry (INT-01 AC-16, R7)', async () => {
+    const { failure, requests } = await classifyOn({ CONVERSATION: [httpErrorReply(500), classifyReply('START_CLOSE_RUN')] });
+    expect([failure, requests.length]).toMatchObject([{ text: { key: 'model.callFailed', args: ['500'] } }, 1]);
+  });
+
+  it('rejects a network error as the model service being unreachable (INT-01 AC-19, R7)', async () => {
+    const adapter = new OrchestrationModelAdapter({ ...HUB_CONFIG }, { url: await unusedLocalUrl() });
+    expect(await failureOf(adapter.classify(classification()))).toMatchObject({ text: { key: 'model.serviceUnreachable' } });
+  });
+
+  it('rejects a reply blocked by the output filter as filtered (INT-01 AC-19, R7)', async () => {
+    const { failure, requests } = await classifyOn({ CONVERSATION: [outputFilteredReply()] });
+    expect([failure, requests.length]).toMatchObject([{ text: { key: 'model.replyFiltered' } }, 1]);
+  });
+
+  it('stops waiting for a hanging hub when the abort signal fires (INT-01 AC-17, R7)', async () => {
+    const hub = await startHubStandIn({ replies: { CONVERSATION: [hangReply()] } });
+    try {
+      const controller = new AbortController();
+      const pending = failureOf(adapterOn(hub).classify(classification(STORYLINE_GOAL, controller.signal)));
+      setTimeout(() => controller.abort(), 50);
+      expect(await pending).toMatchObject({ text: { key: 'model.callFailed' } });
+    } finally {
+      await hub.close();
     }
   });
 });

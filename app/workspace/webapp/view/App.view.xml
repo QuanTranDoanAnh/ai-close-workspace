@@ -4,13 +4,25 @@
   xmlns:mvc="sap.ui.core.mvc"
   xmlns:l="sap.ui.layout"
   xmlns:f="sap.f"
+  xmlns:core="sap.ui.core"
   xmlns="sap.m"
+  core:require="{ DateTimeType: 'sap/ui/model/type/DateTime' }"
 >
   <App id="frameApp">
     <l:ResponsiveSplitter id="frameResponsiveSplitter" defaultPane="workspaceSplitPane">
       <l:PaneContainer id="framePaneContainer" orientation="Horizontal">
         <l:SplitPane id="historySplitPane" requiredParentWidth="1024" demandPane="true">
           <Page id="historyPage" title="{i18n>history.title}" busy="{view>/historyBusy}">
+            <headerContent>
+              <Button
+                id="newRunButton"
+                text="{i18n>history.newButton}"
+                tooltip="{i18n>history.newTooltip}"
+                icon="sap-icon://add"
+                type="Transparent"
+                press=".onNewRunPress"
+              />
+            </headerContent>
             <MessageStrip
               id="historyPrototypeMessageStrip"
               text="{i18n>notice.prototype}"
@@ -94,6 +106,18 @@
                     icon="{path: 'status', formatter: '.formatter.runStatusIcon'}"
                     visible="{view>/hasRun}"
                   />
+                  <ObjectAttribute
+                    id="defaultCompanyCodeObjectAttribute"
+                    title="{i18n>workspace.defaultCompanyCode}"
+                    text="{view>/defaultCompanyCode}"
+                    visible="{= !${view>/hasRun} &amp;&amp; !!${view>/defaultCompanyCode} }"
+                  />
+                  <ObjectAttribute
+                    id="defaultFiscalPeriodObjectAttribute"
+                    title="{i18n>workspace.defaultFiscalPeriod}"
+                    text="{view>/defaultFiscalPeriod}"
+                    visible="{= !${view>/hasRun} &amp;&amp; !!${view>/defaultFiscalPeriod} }"
+                  />
                 </VBox>
               </f:DynamicPageHeader>
             </f:header>
@@ -131,7 +155,7 @@
           </f:DynamicPage>
         </l:SplitPane>
         <l:SplitPane id="conversationSplitPane" requiredParentWidth="600" demandPane="true">
-          <Page id="conversationPage" title="{i18n>conversation.title}" busy="{view>/messagesBusy}">
+          <Page id="conversationPage" title="{i18n>conversation.title}" busy="{= ${view>/messagesBusy} || ${view>/isSending} }">
             <MessageStrip
               id="conversationPrototypeMessageStrip"
               text="{i18n>notice.prototype}"
@@ -143,6 +167,7 @@
             <List
               id="conversationList"
               showSeparators="Inner"
+              visible="{= ${view>/hasRun} || ${view>/transientMessages}.length === 0 }"
               items="{
                 path: 'messages',
                 parameters: { $select: 'seqNo,role,text,createdAt', $orderby: 'seqNo' },
@@ -171,6 +196,95 @@
                 />
               </items>
             </List>
+            <List
+              id="transientConversationList"
+              showSeparators="Inner"
+              visible="{= ${view>/transientMessages}.length > 0 }"
+              items="{ path: 'view>/transientMessages', templateShareable: false }"
+            >
+              <noData>
+                <IllustratedMessage
+                  id="transientConversationIllustratedMessage"
+                  illustrationType="sapIllus-NoData"
+                  title="{i18n>conversation.emptyTitle}"
+                  description="{i18n>conversation.emptyText}"
+                />
+              </noData>
+              <items>
+                <FeedListItem
+                  id="transientConversationFeedListItem"
+                  sender="{path: 'view>role', formatter: '.formatter.senderText'}"
+                  senderActive="false"
+                  showIcon="false"
+                  text="{view>text}"
+                  info="{path: 'view>role', formatter: '.formatter.aiNoticeText'}"
+                  timestamp="{path: 'view>createdAt', type: 'DateTimeType', formatOptions: { style: 'medium' }}"
+                />
+              </items>
+            </List>
+            <VBox id="messageComposerVBox" class="sapUiSmallMargin">
+              <VBox id="suggestedPromptsVBox" visible="{= !${view>/hasRun} }" class="sapUiTinyMarginBottom">
+                <Label id="suggestedPromptsLabel" text="{i18n>conversation.promptsLabel}" />
+                <HBox id="suggestedPromptsHBox" wrap="Wrap">
+                  <Button
+                    id="storylinePromptButton"
+                    text="{i18n>conversation.promptStoryline}"
+                    type="Transparent"
+                    ariaDescribedBy="suggestedPromptsLabel"
+                    press=".onSuggestedPromptPress"
+                  />
+                  <Button
+                    id="closeOctoberPromptButton"
+                    text="{i18n>conversation.promptCloseOctober}"
+                    type="Transparent"
+                    ariaDescribedBy="suggestedPromptsLabel"
+                    press=".onSuggestedPromptPress"
+                  />
+                  <Button
+                    id="startClosePromptButton"
+                    text="{i18n>conversation.promptStartClose}"
+                    type="Transparent"
+                    ariaDescribedBy="suggestedPromptsLabel"
+                    press=".onSuggestedPromptPress"
+                  />
+                </HBox>
+              </VBox>
+              <MessageStrip
+                id="sendErrorMessageStrip"
+                text="{view>/sendError}"
+                type="Error"
+                showIcon="true"
+                showCloseButton="true"
+                visible="{= !!${view>/sendError} }"
+                close=".onSendErrorMessageStripClose"
+                class="sapUiTinyMarginBottom"
+              />
+              <Label id="messageInputLabel" text="{i18n>conversation.inputLabel}" labelFor="messageInput" />
+              <HBox id="messageInputHBox" alignItems="Center">
+                <Input
+                  id="messageInput"
+                  value="{view>/draft}"
+                  valueLiveUpdate="true"
+                  maxLength="2000"
+                  placeholder="{i18n>conversation.inputPlaceholder}"
+                  submit=".onMessageInputSubmit"
+                  class="sapUiTinyMarginEnd"
+                >
+                  <layoutData>
+                    <FlexItemData id="messageInputFlexItemData" growFactor="1" />
+                  </layoutData>
+                </Input>
+                <Button
+                  id="sendButton"
+                  text="{i18n>conversation.sendButton}"
+                  tooltip="{i18n>conversation.sendTooltip}"
+                  icon="sap-icon://ai"
+                  type="Emphasized"
+                  enabled="{parts: [{ path: 'view>/draft' }, { path: 'view>/isSending' }], formatter: '.formatter.canSend'}"
+                  press=".onSendPress"
+                />
+              </HBox>
+            </VBox>
           </Page>
         </l:SplitPane>
       </l:PaneContainer>

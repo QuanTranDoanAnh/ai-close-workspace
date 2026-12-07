@@ -57,11 +57,19 @@ service WorkspaceService {
   @readonly entity TraceEvents     as projection on closeworkspace.TraceEvents;
   @readonly entity MappingEntries  as projection on closeworkspace.MappingEntries;
 
-  // decision 6: MODE only, read only; every other setting stays invisible to this service
-  @readonly entity Settings as projection on closeworkspace.Settings where code = 'MODE';
+  // decision 6, widened by INT-01 Q1: MODE and the two defaults the empty header shows, read only;
+  // every other setting stays invisible to this service
+  @readonly entity Settings as projection on closeworkspace.Settings
+    where code in ('MODE', 'DEFAULT_COMPANY_CODE', 'DEFAULT_FISCAL_PERIOD');
 
   @(requires: 'Controller') action approve(proposalID : UUID) returns Proposals;
   @(requires: 'Controller') action reject(proposalID : UUID)  returns Proposals;
   @(requires: 'Controller') action reverse(proposalID : UUID) returns Proposals;
   @(requires: 'Controller') action reopen(proposalID : UUID)  returns Proposals;
+
+  // INT-01: runID empty means the message may start a new run (architecture 9)
+  @(requires: 'Controller') action sendMessage(
+    runID : UUID,
+    text  : String(2000)
+  ) returns Messages;
 }

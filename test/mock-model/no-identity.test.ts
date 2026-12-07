@@ -131,16 +131,58 @@ describe('mock model service: no figure in its model content (F-11 AC-24, R4)', 
   });
 });
 
-describe('mock model service: imports (F-11 AC-3)', () => {
+describe('mock model service: imports (F-11 AC-3, INT-01 D7)', () => {
   const files = fs.readdirSync(MOCK_FOLDER).filter((file) => file.endsWith('.ts'));
 
-  it.each(files)('imports in %s only node:*, @sap/cds, zod and local files, nothing from the AI SDK, srv/ or test/ (F-11 AC-3)', (file) => {
-    const source = fs.readFileSync(path.join(MOCK_FOLDER, file), 'utf8');
-    const modules = [...source.matchAll(/(?:from|import|require\()\s*['"]([^'"]+)['"]/g)].map((match) => match[1] ?? '');
-    const allowed = (name: string): boolean =>
-      name.startsWith('node:') || name === '@sap/cds' || name === 'zod' || (name.startsWith('./') && !name.includes('..'));
-    expect(modules.filter((name) => !allowed(name))).toEqual([]);
+  /** The module names a source imports or requires, type-only imports included. */
+  const importsOf = (source: string): string[] =>
+    [...source.matchAll(/(?:from|import|require\()\s*['"]([^'"]+)['"]/g)].map((match) => match[1] ?? '');
+
+  /** A pure policy module, imported from the mock folder: `../srv/policy/<name>`, no deeper path. */
+  const POLICY_IMPORT = /^\.\.\/srv\/policy\/[a-z][a-z0-9-]*$/;
+  const EXAMPLES_IMPORT = '../srv/adapters/model/message-examples.json';
+
+  const allowed = (name: string): boolean =>
+    name.startsWith('node:') ||
+    name === '@sap/cds' ||
+    name === 'zod' ||
+    (name.startsWith('./') && !name.includes('..')) ||
+    POLICY_IMPORT.test(name) ||
+    name === EXAMPLES_IMPORT;
+
+  it.each(files)(
+    'imports in %s only node:*, @sap/cds, zod, local files, pure srv/policy/ modules and the shared example list; nothing from the AI SDK, the service, other srv/ paths or test/ (F-11 AC-3, INT-01 D7)',
+    (file) => {
+      const modules = importsOf(fs.readFileSync(path.join(MOCK_FOLDER, file), 'utf8'));
+      expect(modules.filter((name) => !allowed(name))).toEqual([]);
+    },
+  );
+
+  const policyModules = [
+    ...new Set(
+      files.flatMap((file) =>
+        importsOf(fs.readFileSync(path.join(MOCK_FOLDER, file), 'utf8'))
+          .filter((name) => POLICY_IMPORT.test(name))
+          .map((name) => name.replace('../srv/policy/', '')),
+      ),
+    ),
+  ];
+
+  it('imports at least one srv/policy/ module, the shared message matcher (INT-01 D7)', () => {
+    expect(policyModules).toContain('message-match');
   });
+
+  it.each(policyModules)(
+    'imports in srv/policy/%s no CAP, no AI SDK, no clock, no random numbers and no environment, and no runtime module outside srv/policy/ (F-11 AC-3, INT-01 D7)',
+    (name) => {
+      const source = fs.readFileSync(path.join(ROOT, 'srv', 'policy', `${name}.ts`), 'utf8');
+      const runtimeImports = [...source.matchAll(/^import\s+(?!type\b)[^;]*?from\s+['"]([^'"]+)['"]/gm)].map((match) => match[1] ?? '');
+      expect({
+        outside: runtimeImports.filter((module) => !(module.startsWith('./') && !module.includes('..'))),
+        impure: /@sap\/cds|@sap-ai-sdk|['"]ai['"]|Date\.now|new Date\(|Math\.random|process\.env/.test(source),
+      }).toEqual({ outside: [], impure: false });
+    },
+  );
 });
 
 describe('tests of the mock model service: addresses (F-11 AC-25, TEST-04)', () => {

@@ -139,9 +139,29 @@ describe('WorkspaceService frame: setting MODE (decision 6)', () => {
     expect([mode, limit]).toEqual([200, 404]);
   });
 
-  it('lists exactly one setting, MODE (F-06 AC-31)', async () => {
+  it('lists exactly MODE and the two defaults, DEFAULT_COMPANY_CODE and DEFAULT_FISCAL_PERIOD (F-06 AC-31, INT-01 Q1)', async () => {
     const response = await GET(`${SERVICE}/Settings`, controller);
-    expect(valueOf<{ code: string }>(response.data).map((row) => row.code)).toEqual(['MODE']);
+    expect(
+      valueOf<{ code: string }>(response.data)
+        .map((row) => row.code)
+        .sort(),
+    ).toEqual(['DEFAULT_COMPANY_CODE', 'DEFAULT_FISCAL_PERIOD', 'MODE']);
+  });
+
+  it('returns the default company code 1010 and the default period 10/2026 (INT-01 AC-23, Q1)', async () => {
+    const code = await GET(`${SERVICE}/Settings('DEFAULT_COMPANY_CODE')`, controller);
+    const period = await GET(`${SERVICE}/Settings('DEFAULT_FISCAL_PERIOD')`, controller);
+    expect([code.data, period.data]).toMatchObject([{ value: '1010' }, { value: '10/2026' }]);
+  });
+
+  it('answers PATCH on DEFAULT_COMPANY_CODE with a 4xx other than 404 and keeps the value (INT-01 Q1, F-06 AC-31)', async () => {
+    const status = await httpStatus(PATCH(`${SERVICE}/Settings('DEFAULT_COMPANY_CODE')`, { value: '1710' }, controller));
+    const stored = (await cds.run(cds.ql.SELECT.one.from('closeworkspace.Settings').where({ code: 'DEFAULT_COMPANY_CODE' }))) as
+      { value?: unknown } | undefined;
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect(status).toBeLessThan(500);
+    expect(status).not.toBe(404);
+    expect(stored?.value).toBe('1010');
   });
 });
 

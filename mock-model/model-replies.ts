@@ -1,5 +1,8 @@
 import fs from 'node:fs';
 import { z } from 'zod';
+import path from 'node:path';
+import type { MessageExample } from '../srv/policy/message-match';
+import { nearestIntent } from '../srv/policy/message-match';
 
 /** A model call of the storyline: consumer, step and call number. */
 export interface ReplyKey {
@@ -14,6 +17,8 @@ export type ReplySelection = { kind: 'TOOL_CALLS'; calls: { tool: string; input:
 /** One reply the mock can serve: the stored selection with the token counts and the delay of the mock's data file. */
 export interface ModelReply extends ReplyKey {
   selection: ReplySelection;
+  /** The ID of the tool call, when it must not be derived from the key (a classification reply holds no digit, R4). */
+  toolCallId?: string;
   inputTokens: number;
   outputTokens: number;
   delayMs: number;
@@ -32,11 +37,22 @@ export interface ModelAccess {
   deployments: MockDeployment[];
 }
 
+/**
+ * The classification of a typed message (INT-01 Q4, D7): its call key, the tool that answers it, and the shared example
+ * list the intent is chosen from, the same the replay adapter uses.
+ */
+export interface MockClassification extends ReplyKey {
+  tool: string;
+  examples: MessageExample[];
+  threshold: number;
+}
+
 /** Model access, consumers, tools and replies of the mock, loaded and checked once at start. */
 export interface ModelReplies {
   access: ModelAccess;
   consumers: { consumer: string; stepSeqNo: number; tools: string[] }[];
   replies: Map<string, ModelReply>;
+  classification: MockClassification;
 }
 
 /** The longest delay the data file may state: under the 15-second call limit of the live path (R7). */
@@ -46,6 +62,32 @@ const keyFields = {
   consumer: z.string().min(1),
   stepSeqNo: z.number().int().positive(),
   callNo: z.number().int().positive(),
+};
+
+/** The shared example list next to the replay adapter, the same file the replay adapter reads (INT-01 D7). */
+const DEFAULT_EXAMPLES_FILE = path.join(__dirname, '..', 'srv', 'adapters', 'model', 'message-examples.json');
+
+const INTENTS = [
+  'START_CLOSE_RUN',
+  'ASK_BLOCKERS',
+  'EXPLAIN_PROPOSAL',
+  'SHOW_EVIDENCE',
+  'REQUEST_DECISION',
+  'SUMMARISE',
+  'SCHEDULE_CHECK',
+  'OUT_OF_SCOPE',
+] as const;
+
+const examplesSchema = z.object({
+  threshold: z.number().gt(0).max(1),
+  tokens: z.object({ inputTokens: z.number().int().positive(), outputTokens: z.number().int().positive() }),
+  examples: z.array(z.object({ intent: z.enum(INTENTS), text: z.string().min(1) })).min(1),
+});
+
+const usageFields = {
+  inputTokens: z.number().int().positive(),
+  outputTokens: z.number().int().positive(),
+  delayMs: z.number().int().min(0).max(MAX_DELAY_MS),
 };
 
 const selectionSchema = z.discriminatedUnion('kind', [
@@ -65,14 +107,8 @@ const modelDataSchema = z.object({
     )
     .min(1),
   consumers: z.record(z.string().min(1), z.object({ stepSeqNo: z.number().int().positive(), tools: z.array(z.string().min(1)).min(1) })),
-  tokens: z.array(
-    z.object({
-      ...keyFields,
-      inputTokens: z.number().int().positive(),
-      outputTokens: z.number().int().positive(),
-      delayMs: z.number().int().min(0).max(MAX_DELAY_MS),
-    }),
-  ),
+  tokens: z.array(z.object({ ...keyFields, ...usageFields })),
+  classification: z.object({ ...keyFields, tool: z.string().min(1), ...usageFields }),
 });
 
 /** The text form `CONSUMER/step/call` of a key. */
@@ -92,14 +128,56 @@ function duplicates(keys: string[]): string[] {
   return keys.filter((key, index) => keys.indexOf(key) !== index);
 }
 
+type ClassificationData = z.infer<typeof modelDataSchema>['classification'];
+
+/**
+ * The classification entry of the mock data with the shared example list (INT-01 plan task 7, D7, D10). Its token
+ * counts must equal the stored ones of the list, so that the mock and the replay adapter report the same usage. The
+ * reply under its key is a template: the intent is chosen per request by `classifyText`.
+ */
+function classificationOf(
+  entry: ClassificationData,
+  examplesFile: string | undefined,
+): { classification: MockClassification; consumer: { consumer: string; stepSeqNo: number; tools: string[] }; reply: ModelReply } {
+  const list = readJson(examplesFile ?? DEFAULT_EXAMPLES_FILE, examplesSchema, 'example list');
+  if (list.tokens.inputTokens !== entry.inputTokens || list.tokens.outputTokens !== entry.outputTokens) {
+    throw new Error('The mock model data does not match the example list: the classification token counts differ');
+  }
+  const key = { consumer: entry.consumer, stepSeqNo: entry.stepSeqNo, callNo: entry.callNo };
+  return {
+    classification: { ...key, tool: entry.tool, examples: list.examples, threshold: list.threshold },
+    consumer: { consumer: entry.consumer, stepSeqNo: entry.stepSeqNo, tools: [entry.tool] },
+    reply: {
+      ...key,
+      selection: { kind: 'TOOL_CALLS', calls: [{ tool: entry.tool, input: { intent: 'OUT_OF_SCOPE' } }] },
+      inputTokens: entry.inputTokens,
+      outputTokens: entry.outputTokens,
+      delayMs: entry.delayMs,
+    },
+  };
+}
+
+/** The classification reply for a typed text: the template with the intent of the nearest example (INT-01 Q4, D7). */
+export function classifyText(replies: ModelReplies, reply: ModelReply, text: string): ModelReply {
+  const { tool, examples, threshold } = replies.classification;
+  const intent = nearestIntent(text, examples, threshold);
+  return { ...reply, toolCallId: 'call_classification', selection: { kind: 'TOOL_CALLS', calls: [{ tool, input: { intent } }] } };
+}
+
+/** Whether a reply is the classification of a typed message. */
+export function isClassification(replies: ModelReplies, reply: ModelReply): boolean {
+  return keyText(reply) === keyText(replies.classification);
+}
+
 /**
  * Loads the stored selections and the mock's model access, token counts and delays. Every deployment's resource group
  * must be a known resource group. Every stored selection of a configured consumer needs
  * exactly one token entry and every token entry a stored selection; otherwise the load fails.
  */
-export function loadModelReplies(responsesFile: string, dataFile: string): ModelReplies {
+export function loadModelReplies(responsesFile: string, dataFile: string, examplesFile?: string): ModelReplies {
   const stored = readJson(responsesFile, storedResponsesSchema, 'stored responses');
   const data = readJson(dataFile, modelDataSchema, 'mock model data');
+  const classification = classificationOf(data.classification, examplesFile);
   const consumers = Object.entries(data.consumers).map(([consumer, entry]) => ({ consumer, ...entry }));
   const selections = stored.filter(
     (entry) => entry.selection !== undefined && consumers.some((consumer) => consumer.consumer === entry.consumer),
@@ -134,7 +212,13 @@ export function loadModelReplies(responsesFile: string, dataFile: string): Model
       });
     }
   }
-  return { access: { resourceGroups: data.resourceGroups, deployments: data.deployments }, consumers, replies };
+  replies.set(keyText(classification.reply), classification.reply);
+  return {
+    access: { resourceGroups: data.resourceGroups, deployments: data.deployments },
+    consumers: [...consumers, classification.consumer],
+    replies,
+    classification: classification.classification,
+  };
 }
 
 /** The consumer whose tool set equals the offered tool names, if any. */

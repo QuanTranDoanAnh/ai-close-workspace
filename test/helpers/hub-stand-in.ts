@@ -18,7 +18,7 @@ import { startStandIn } from './http-stand-in';
  * or an error body `{ error: { request_id, code, message, location } }` with an HTTP error status.
  *
  * The live adapter ignores the replay key, so the stand-in tells the consumer from the tool names of the request
- * (no tools: a phrasing request) and numbers the calls of each consumer in arrival order (call 1, 2, ...). It answers
+ * (no tools: a phrasing request; `classifyMessage`: the conversation, INT-01) and numbers the calls of each consumer in arrival order (call 1, 2, ...). It answers
  * call n of a consumer with reply n of that consumer's list and records every request (path, headers and body).
  */
 
@@ -114,6 +114,7 @@ const CONSUMER_BY_TOOL: Record<string, ModelConsumer> = {
   listUninvoicedReceipts: 'ACCRUALS',
   buildAccrualEntry: 'ACCRUALS',
   requestPosting: 'ACCRUALS',
+  classifyMessage: 'CONVERSATION',
 };
 
 /** The stored storyline responses next to the replay adapter. */
@@ -151,6 +152,11 @@ export function keyText(key: { consumer: string; stepSeqNo: number; callNo: numb
 /** A reply choosing the given tool calls. */
 export function toolCallsReply(...calls: ToolCall[]): HubReply {
   return { kind: 'toolCalls', calls: calls.map((call) => ({ tool: call.tool, input: call.input })) };
+}
+
+/** The classification answer of the live request shape: one `classifyMessage` call with the given intent (INT-01). */
+export function classifyReply(intent: string, tokens?: HubTokens): HubReply {
+  return { kind: 'toolCalls', calls: [{ tool: 'classifyMessage', input: { intent } }], ...(tokens && { tokens }) };
 }
 
 /** A reply with tool calls whose arguments are not valid JSON (F-10 AC-11). */

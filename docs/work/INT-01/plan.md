@@ -26,14 +26,7 @@ type SettingCode : String(30) enum {
 
 **`db/data/closeworkspace-Settings.csv`**: two rows `DEFAULT_COMPANY_CODE;"1010"` and `DEFAULT_FISCAL_PERIOD;"10/2026"`.
 
-**`db/labels.cds`**: no new element, so no new `@title`. The action parameters get labels in `srv/workspace-service.cds` through `db/_i18n` keys:
-
-```properties
-#XFLD: Run to which a conversation message belongs; empty when no run is selected
-message.runID=Run
-#XFLD: Text the controller typed in the conversation
-message.inputText=Message
-```
+**`db/labels.cds`**: no new element, so no new `@title`. The action parameters get no labels: CDS-16 and F-02 AC-8 keep labels out of `srv/`, and the freestyle app labels its input with its own i18n text (user, 2026-12-07).
 
 **`srv/workspace-service.cds`**
 
@@ -44,8 +37,8 @@ message.inputText=Message
 
 // runID empty: the message may start a new run (architecture 9)
 @(requires: 'Controller') action sendMessage(
-  runID : UUID   @title: '{i18n>message.runID}',
-  text  : String(2000) @title: '{i18n>message.inputText}'
+  runID : UUID,
+  text  : String(2000)   // no parameter labels: CDS-16, F-02 AC-8 (user, 2026-12-07)
 ) returns Messages;
 ```
 
@@ -193,6 +186,8 @@ The ui-developer confirms each article name with the `fiori` MCP server before w
 
 No new entry in `docs/fiori-deviations.md` (AC-36).
 
+ui-developer, tasks 10 to 14 (2026-12-07): the `fiori` and `ui5` MCP servers did not connect in this session, so the article names above are not confirmed by them; they were kept unchanged. Control APIs were checked against `@sapui5/types` 1.148. `conversation.failedTitle` was not added: the Error `MessageStrip` of D1 carries the service text without a title. The send button shows text and the AI icon; its tooltip adds "to the assistant".
+
 ## Decisions needed
 
 | # | Decision | Options | Answer |
@@ -221,4 +216,54 @@ git diff main -- package.json
 
 ## Tests written
 
-<Filled in by test-author.>
+Written by test-author for task 3 on 2026-12-07, before tasks 4 to 9. Run: `npx jest test/policy test/conversation test/adapters/model test/mock-model/classification.test.ts test/orchestrator/model-calls-classification.test.ts test/orchestrator/run-start-messages.test.ts test/app/workspace/formatter-send.test.ts --maxWorkers=2`. Every test name carries `(INT-01 AC-n)` or `(INT-01 Q/D-n)` and the rule ID where one applies. Full run: 70 suites, 1,704 tests, 367 failed at run time plus 7 suites that do not compile yet; every failure is an INT-01 test; no F-01 to F-11 test fails.
+
+| File | Tests | Criteria | Result now | Why it fails |
+|---|---|---|---|---|
+| `test/policy/personal-data.test.ts` | 14 | AC-28, AC-38, Q10, R8 | suite fails to compile | module `srv/policy/personal-data` missing |
+| `test/policy/goal-values.test.ts` | 50 | AC-4, AC-9 to AC-11, AC-13 to AC-15, AC-27, AC-38, Q2, R4 | suite fails to compile | module `srv/policy/goal-values` missing |
+| `test/policy/start-scope.test.ts` | 22 | AC-4, AC-9 to AC-11, AC-15, AC-25, Q1, Q3, Q9, D5, R6, R9 | suite fails to compile | module `srv/policy/start-scope` missing |
+| `test/policy/message-match.test.ts` | 76 | AC-12, AC-13, AC-27, Q4, T9, R4, R11 | suite fails to compile | module `srv/policy/message-match` missing |
+| `test/adapters/model/replay-adapter.test.ts` (appended) | 76 | AC-4, AC-12, AC-13, AC-20, AC-27, AC-29, D10, T9, R4, R11, R13 | 76 failed | `message-examples.json` missing; `classify` stub rejects `model.replayMiss` |
+| `test/adapters/model/orchestration-adapter.test.ts` (appended) | 20 | AC-5, AC-16 to AC-19, AC-28, Q2, R4, R7, R8, R13 | 20 failed | `classify` stub sends no request |
+| `test/mock-model/classification.test.ts` | 75 | AC-5, AC-12, AC-16 to AC-18, AC-27, AC-29, AC-31, D7, D10, T8, R4, R7, R13 | 75 failed | mock answers 404 to `classifyMessage`; scenarios `*-conversation-1-1` missing |
+| `test/orchestrator/model-calls-classification.test.ts` | 13 | AC-5, AC-14, AC-16 to AC-18, AC-28, Q6, R4, R7, R8, R13 | suite fails to compile | `callClassification` not exported; `countModelCall(undefined, ...)` not accepted |
+| `test/orchestrator/run-start-messages.test.ts` | 10 | AC-4, AC-5, AC-6, AC-7, AC-19, D9, R1 | suite fails to compile | `StartInput.messages` and `StartOptions.model` missing |
+| `test/conversation/send-message.test.ts` | 31 | AC-4 to AC-6, AC-8 to AC-11, AC-20, AC-28, AC-38, AC-39, Q1, Q6, Q7, Q10, Q11, D5, D9, D10, G1, G7, R4, R8, R13 | 31 failed | `sendMessage` answers 501 (no handler), no run starts |
+| `test/conversation/send-message-refusals.test.ts` | 52 | AC-12 to AC-15, AC-22, AC-24, AC-25, AC-30, AC-39, Q3, Q5, Q6, Q9, D6, R4, R6, R7, R9, R11 | 47 failed, 5 passed | 501, missing `conversation.*` texts; the 5 that pass are already met by the task 1 contract: 403 for viewer and alice (`@requires`), 400 for 2,001 characters (CAP length check of `String(2000)`) |
+| `test/conversation/send-message-storyline.test.ts` | 6 | AC-7, F-06 AC-22, R1, R9, R13 | 6 failed | no run starts by message |
+| `test/conversation/send-message-mock.test.ts` | 36 | AC-5, AC-7, AC-12, AC-16 to AC-19, AC-28, AC-38, D1, D2, G1, R7, R8, R13 | 36 failed | 501; scenarios `*-conversation-1-1` and `conversation.failed.*` texts missing |
+| `test/conversation/conversation-texts.test.ts` | 76 | AC-4, AC-8, AC-35, D2, D9, FD-09, R4, R7 | 76 failed | `conversation.*` and `period.month.*` keys missing |
+| `test/app/workspace/formatter-send.test.ts` | 7 | AC-4, AC-21, AC-22, R6 | suite fails to compile | `formatter.canSend` missing |
+| `test/db/schema.test.ts` (updated) | 1 changed | F-02 AC-6, Q1 | passes | enum list now holds the two new codes |
+| `test/demo-admin-service.test.ts` (updated) | 1 changed, 1 new | F-02 AC-10, F-04 AC-2, Q1 | pass | eight setting codes; defaults 1010 and 10/2026 |
+| `test/workspace-service-frame.test.ts` (updated) | 1 changed, 2 new | F-06 AC-31, AC-23, Q1 | pass | Settings lists MODE and the two defaults, read only |
+
+Helpers and fixtures: `test/fixtures/classification-phrasings.ts` (32 close phrasings with expected company code and period, 32 out-of-scope phrasings, the AC-12, AC-13 and AC-38 texts); `test/helpers/conversation.ts` (send, footprint, runless usage, wait for agent work, example list reader); `test/helpers/scripted-model.ts` (stubs replaced: `classify` answers scripted `intents`, records `kind: 'classify'`; `MESSAGE_INTENTS`); `test/helpers/hub-stand-in.ts` (`classifyMessage` maps to `CONVERSATION`; `classifyReply`); `test/helpers/mock-model.ts` (`spyOnReplay` also counts `classify`).
+
+Signatures the tests fix where the plan left them open (backend-developer, tasks 4, 8, 9):
+
+- `extractGoalValues(text, defaultPeriod): { companyCode?: string; fiscalPeriod?: string }`, period as `MM/YYYY`.
+- `decideStart({ extracted, defaults: { companyCode, fiscalPeriod }, userCompanyCodes, unfinishedRuns })` with `unfinishedRuns: { id, title, companyCode, fiscalPeriod, status }[]`; entries with status `COMPLETED` or `FAILED` are ignored by the function. Result `{ kind: 'START', companyCode, fiscalPeriod, assumed: { companyCode: boolean; fiscalPeriod: boolean } }` or `{ kind: 'REFUSE', reason: 'COMPANY_CODE' | 'PERIOD' | 'UNFINISHED_RUN', ... }`.
+- `nearestIntent(text, examples: { intent, text }[], threshold): MessageIntent`; a similarity equal to the threshold matches.
+- `maskPersonalData(text): string`, one fixed mask per kind (all e-mails mask alike, all phones alike).
+- `callClassification(port, text, timeoutMs): Promise<{ value: MessageIntent; inputTokens: number; outputTokens: number }>`; an answer that is not one of the eight strings rejects `model.answerInvalid`.
+- `countModelCall(undefined, 'CONVERSATION', tokens)` writes one row without run per consumer.
+- `StartInput.messages?: { role: 'USER' | 'ASSISTANT'; text: string; intent?: MessageIntent }[]`; `StartOptions.model?: ModelPort`.
+- `formatter.canSend(text?: string, isSending?: boolean): boolean` (default export, called with the text source as `this`).
+- Failure statuses (D1): call failure and unreadable answer 502, timeout 504, unreachable 503, readiness refusals with the F-11 status (unknown deployment 400). Reply texts `conversation.failed.<cause>` contain "could not be processed" and "Nothing was started".
+- Transient replies (Q6, D6) come back with `role` `ASSISTANT`, `run_ID` null, `seqNo` null; out-of-scope and other non-start replies are counted as one `CONVERSATION` call without run with the stored tokens.
+
+Criteria left manual or to other owners: AC-1, AC-2, AC-3, AC-40 (commands, main session); AC-8 AI notice on the reply only, AC-21 busy indication and text kept after failure, AC-23, AC-26, AC-37 (OPA journey, ui-developer task 14); AC-31 to AC-34 (main session task 15: 3-second delay, announcement capture, keyboard walk, themes, densities, 360 px, screenshots); AC-36 (read plan and deviation log). AC-21 concurrent double submit on the server is not tested; the UI blocks it and Q9 refuses a sequential second start (tested under AC-25).
+
+Notes for the main session:
+
+1. AC-30 names Auditor, but the `[development]` mocked users have no Auditor; the tests use `viewer` and CAP's default `alice`. An `auditor` mocked user is a configuration change (`package.json`), not made here.
+2. AC-35 says no text names a hub; the F-11 cause `hubNotConfigured` (D2) will likely name the generative AI hub, as `model.hubNotConfigured` does. The text test checks SAP, Joule, mock and simulation only; decide whether "hub" is allowed for that one cause.
+3. D1 names 502 for a call failure but no status for an unreadable answer (AC-18); the tests expect 502.
+4. Some out-of-scope phrasings share words with close requests ("Prepare the VAT return for company code 1010", "File the tax declaration for company code 1710"); the example list and threshold must be tuned so both sets pass on replay and mock alike.
+5. The `canSend`, `callClassification` and `startRun` extension tests sit in new files (`formatter-send`, `model-calls-classification`, `run-start-messages`) so that the existing files keep compiling until the code exists.
+
+## Decisions recorded during implementation
+
+- Launchpad shell logo (user, 2026-12-07): the SAP logo in the launchpad shell bar stays. It is the logo of the host launchpad, not the prototype's own identity; the app keeps the notice "Partner concept prototype. Not an SAP product." on every page (G6). Reviewers do not report it as a finding.

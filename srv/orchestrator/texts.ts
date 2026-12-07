@@ -8,7 +8,32 @@ export function renderText(text: TextRef): string {
   return rendered ?? [text.key, ...text.args].join(' ');
 }
 
-/** A RequestError with the rendered text as message. */
+/** A RequestError with the rendered text as message; the text reference is kept for callers that reword it. */
 export function requestError(status: number, text: TextRef, cause?: unknown): RequestError {
-  return new RequestError(status, renderText(text), cause === undefined ? undefined : { cause });
+  return new RequestError(status, renderText(text), { text, ...(cause !== undefined && { cause }) });
+}
+
+const MONTH_KEYS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+
+/** The name of a period MM/YYYY for titles, for example "October 2026" (INT-01 D9); an unreadable period as it is. */
+export function periodName(fiscalPeriod: string): string {
+  const match = /^(\d{2})\/(\d{4})$/.exec(fiscalPeriod);
+  const month = MONTH_KEYS[Number(match?.[1] ?? 0) - 1];
+  if (match === null || month === undefined) {
+    return fiscalPeriod;
+  }
+  return renderText({ key: 'period.name', args: [renderText({ key: `period.month.${month}`, args: [] }), match[2] ?? ''] });
 }

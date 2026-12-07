@@ -48,6 +48,25 @@ export interface PhrasingRequest {
   signal: AbortSignal;
 }
 
+/** Values of closeworkspace.MessageIntent. */
+export type MessageIntent =
+  | 'START_CLOSE_RUN'
+  | 'ASK_BLOCKERS'
+  | 'EXPLAIN_PROPOSAL'
+  | 'SHOW_EVIDENCE'
+  | 'REQUEST_DECISION'
+  | 'SUMMARISE'
+  | 'SCHEDULE_CHECK'
+  | 'OUT_OF_SCOPE';
+
+/** The masked typed text and the intent list only (R8, INT-01 AC-28). Key is CONVERSATION/1/1; a live adapter ignores it. */
+export interface ClassificationRequest {
+  key: ModelCallKey;
+  text: string;
+  intents: MessageIntent[];
+  signal: AbortSignal;
+}
+
 export interface ModelResponse<T> {
   value: T;
   inputTokens: number;
@@ -66,4 +85,6 @@ export interface ModelPort {
   selectTools(request: ToolSelectionRequest): Promise<ModelResponse<ToolSelection>>;
   /** Text with {name} placeholders. */
   phrase(request: PhrasingRequest): Promise<ModelResponse<string>>;
+  /** One intent of the list, nothing else (INT-01 Q2, R4). */
+  classify(request: ClassificationRequest): Promise<ModelResponse<MessageIntent>>;
 }

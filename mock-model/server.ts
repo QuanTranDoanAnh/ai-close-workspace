@@ -5,7 +5,7 @@ import cds from '@sap/cds';
 import type { AccessRequest, Outcome } from './model-access';
 import { answerLookup, checkCompletionAccess, checkModelServed, completionError, isLookupPath } from './model-access';
 import type { ModelReplies, ModelReply } from './model-replies';
-import { consumerOfTools, keyText, loadModelReplies, selectReply } from './model-replies';
+import { classifyText, consumerOfTools, isClassification, keyText, loadModelReplies, selectReply } from './model-replies';
 import type { ArmedFailures, CompletionBody } from './scenarios';
 import { armedAnswer, loadScenario } from './scenarios';
 
@@ -56,6 +56,7 @@ export interface MockModel {
 /** The parts of a completion request the mock reads. */
 interface RequestMessage {
   role?: unknown;
+  content?: unknown;
   tool_calls?: unknown;
 }
 
@@ -114,6 +115,13 @@ function callNumberOf(request: CompletionRequest, templating: PromptTemplating):
   return earlier.length + 1;
 }
 
+/** The text of the last user message of a request; the classification is chosen from it (INT-01 Q4). */
+function userTextOf(request: CompletionRequest, templating: PromptTemplating): string {
+  const messages = [...(request.messages_history ?? []), ...(templating.prompt?.template ?? [])];
+  const user = messages.filter((message) => message.role === 'user').at(-1);
+  return typeof user?.content === 'string' ? user.content : '';
+}
+
 /** The completion body of a stored reply, in the shape of the completion API. */
 function completionBody(reply: ModelReply, modelName: unknown): CompletionBody {
   const requestId = `mock-${reply.consumer}-${reply.stepSeqNo}-${reply.callNo}`;
@@ -123,7 +131,7 @@ function completionBody(reply: ModelReply, modelName: unknown): CompletionBody {
           role: 'assistant' as const,
           content: '',
           tool_calls: reply.selection.calls.map((call, n) => ({
-            id: `call_${reply.consumer}_${reply.stepSeqNo}_${reply.callNo}_${n + 1}`,
+            id: reply.toolCallId ?? `call_${reply.consumer}_${reply.stepSeqNo}_${reply.callNo}_${n + 1}`,
             type: 'function' as const,
             function: { name: call.tool, arguments: JSON.stringify(call.input ?? {}) },
           })),
@@ -201,7 +209,8 @@ function answerCompletion(
   if (reply === undefined) {
     return answerOf(completionError(404, 'The mock model service has no reply for this request.'));
   }
-  return replyAnswer(armed, reply, templating.model?.name);
+  const answered = isClassification(replies, reply) ? classifyText(replies, reply, userTextOf(request, templating)) : reply;
+  return replyAnswer(armed, answered, templating.model?.name);
 }
 
 /** The resource group of the `AI-Resource-Group` header; a missing or empty header is none. */

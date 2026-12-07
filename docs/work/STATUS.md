@@ -23,7 +23,7 @@ The mapping of intents to work packages (WP) is a proposal derived from the buil
 
 | ID | Item | Priority | Status | Depends on | Sources |
 |---|---|---|---|---|---|
-| INT-01 | State an outcome | Must | Planned | F-05, F-06 | Intent 8 INT-01; scene 1; WP3, WP5 |
+| INT-01 | State an outcome | Must | In progress | F-05, F-06 | Intent 8 INT-01; scene 1; WP3, WP5 |
 | INT-02 | See the plan | Must | Not started | INT-01 | Intent 8 INT-02; scene 1; WP3, WP4 |
 | INT-03 | Watch agents work | Must | Not started | INT-02 | Intent 8 INT-03; scene 2; WP3, WP4 |
 | INT-04 | Decide on proposals | Must | Not started | INT-03 | Intent 8 INT-04; R1, R3, R5, R6, R11; scene 2; WP2, WP4, WP5 |
