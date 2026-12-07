@@ -58,3 +58,29 @@ None. The FE-17 / FD-12 finding (App.view.xml:195, raw `createdAt`) is resolved 
 8. AI wording: check the notice and the explanation against intent-spec 9.3.
 9. Locale: open a started run in two locales and check the message timestamps (after the blocking fix).
 10. Guideline articles: confirm the plan.md names (AI Button, Button, prompt suggestions) once the `fiori` MCP server is reachable.
+
+## Re-review 2 (commit 4e736c1, bundle of non-blocking notes)
+
+Lint: `lint:fiori`, `lint:ui5`, `lint:i18n` all clean. Verdict: **PASS**, no blocking finding. Articles are still unconfirmed (MCP unreachable).
+
+| Change | Rule | Verdict | Evidence |
+|---|---|---|---|
+| Prompts as `List` of `StandardListItem` (Active, wrapping), labelled by "Suggestions" | FD-08, FD-14, FD-15, FE-19, FE-20 | met from code; operation needs a person | App.view.xml:228-255. `ariaLabelledBy="suggestedPromptsLabel"`. `wrapping="true"` removes the truncation of the long prompt. `itemPress` only fills the input (controller:122-128). No emphasised action added. |
+| Prompt keys now `#XLST` | FD-13, FE-18 | met | i18n.properties:138-145 |
+| No `noData` on the prompt list | FD-10, FE-15 | met | The list always holds three static items and cannot be empty, so FE-15 does not apply. |
+| Each conversation list has its own empty state | FD-10, FE-15 | met | Stored list visible with a run (:170), "No messages yet". Transient list visible without a run (:202), `conversation.emptyText`. |
+| Focus after send, failure and run load | FE-19 | met from code; behaviour needs a person | controller:285-310 (`finally` focuses the input unless a new run opens), :196-204 (`focusAfterRunLoad`). |
+| Capitalisation kept | FD-13 | needs a person | Label "Message to the Assistant" (title case) against tooltip "Send to the assistant" (sentence case). This is consistent with the app's other labels ("Company Code") and tooltips, but the UI text guideline article is unconfirmed. Not blocking. |
+
+New non-blocking notes:
+- The transient list is now visible only without a run (:202). A reply without `run_ID` while a run is selected would be added to a hidden list and only announced. Confirm the service never answers a send in a selected run without `run_ID` (INT-01 D6, Q6). If it can, the reply is not shown (FD-11).
+- `finally` focuses the input at once, while the Page is still `busy` (:158). The busy layer may take the focus away. Check on a screen.
+- `focusAfterRunLoad = 'input'` stays set if the opened run's data request fails. The next successful load, even one the user starts from History, would then focus the input instead of the Workspace. Low impact.
+- `sap.m.StandardListItem` is accepted by `lint:ui5` for 1.148. Confirm it is not deprecated for the pinned version and that the guideline prefers it (the article for a prompt list is unconfirmed).
+
+Manual walkthrough, what changes:
+- Prompts are now one Tab stop with arrow-key movement (AC-33), not three buttons. Check Tab, arrows, Enter and Space on a prompt, and the screen reader reading the list as "Suggestions" with item count.
+- At 360 px check that the long prompt wraps to several lines and the list row height looks right in cozy and compact.
+- Focus: after a failed send, after a reply with no run, after a send that opens a run (once its data shows), after New, and after a History selection (Workspace title). Check that focus is not lost to the busy layer.
+- Empty states: no run (transient list text), run without messages (stored list text), and the switch between them.
+- Active list items in the four themes: hover, pressed and focus states, high-contrast.
