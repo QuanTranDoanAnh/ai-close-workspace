@@ -185,4 +185,9 @@ export default {
   aiNoticeText(this: TextSource, role?: string): string {
     return role === 'ASSISTANT' ? this.getText('aiNotice.text') : '';
   },
+
+  /** Whether the Conversation input can be sent: a text that is not blank, and no message being sent (INT-01 AC-21, AC-22). */
+  canSend(this: TextSource, text?: string, isSending?: boolean): boolean {
+    return isSending !== true && typeof text === 'string' && text.trim().length > 0;
+  },
 };

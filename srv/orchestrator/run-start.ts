@@ -13,28 +13,41 @@ import { bindPorts } from '../adapters/index';
 import type { PortMode, Ports } from '../adapters/index';
 import { countBlockers } from '../impact/key-figures';
 import { snapshotForController } from '../policy/permission-check';
-import type { ModelPort } from '../ports/model.port';
+import type { MessageIntent, ModelPort } from '../ports/model.port';
 import { hubConfiguration } from './hub-config';
 import { PLAN_TEMPLATE } from './plan-template';
 import { inTransaction, readSetting } from './records';
 import { applyKeyFigureEvent } from './run-figures';
 import { refreshRunStatus } from './run-state';
 import { runAgentStep } from './step-runner';
-import { renderText, requestError } from './texts';
+import { periodName, renderText, requestError } from './texts';
 import { writeTraceEvent } from './trace-writer';
 
 const LOG = cds.log('orchestrator');
+
+/** A message of the run's thread written with the run (INT-01 AC-6): seq 1, 2, ... in the given order. */
+export interface StartMessage {
+  /** The ID to store the message under; a new one when absent. */
+  ID?: string;
+  role: 'USER' | 'ASSISTANT';
+  text: string;
+  intent?: MessageIntent;
+}
 
 export interface StartInput {
   companyCode: string;
   fiscalPeriod: string;
   goalText: string;
   user: { id: string; companyCodes: string[] };
+  /** The first messages of the thread, stored in the run's own transaction (INT-01 plan task 8). */
+  messages?: StartMessage[];
 }
 
 /** Test seams: other model adapters (AC-9, AC-14), other tool ports for the agents (AC-27, AC-30), a fixed clock. */
 export interface StartOptions {
   modelAdapters?: ModelAdapters;
+  /** A model port the caller has already resolved (INT-01: the conversation), so that the readiness check runs once. */
+  model?: ModelPort;
   /** Replaces only the agents' tool ports; blocker counts and posting requests keep bindPorts(run.mode). */
   ports?: Partial<Ports>;
   now?: () => string;
@@ -49,13 +62,32 @@ async function openClosingTasks(mode: PortMode, input: StartInput): Promise<numb
   return tasks.filter((task) => task.isOpen).length;
 }
 
+/** Writes the first messages of a new run's thread, numbered from 1 (INT-01 AC-6). */
+async function writeMessages(runId: string, messages: StartMessage[]): Promise<void> {
+  if (messages.length === 0) {
+    return;
+  }
+  await cds.run(
+    cds.ql.INSERT.into('closeworkspace.Messages').entries(
+      messages.map((message, index) => ({
+        ID: message.ID ?? cds.utils.uuid(),
+        run_ID: runId,
+        seqNo: index + 1,
+        role: message.role,
+        text: message.text,
+        intent: message.intent ?? null,
+      })),
+    ),
+  );
+}
+
 /** Stores run, plan and START_RUN, then sets the run RUNNING (one transaction). */
 function createRun(input: StartInput, now: string): Promise<string> {
   return inTransaction(async () => {
     const ID = cds.utils.uuid();
     const mode: PortMode = (await readSetting('MODE')) === 'LIVE' ? 'LIVE' : 'SIMULATED';
     const blockers = countBlockers({ pendingProposals: 0, openHandoffs: 0, openClosingTasks: await openClosingTasks(mode, input) });
-    const title = renderText({ key: 'run.title', args: [input.fiscalPeriod, input.companyCode] });
+    const title = renderText({ key: 'run.title', args: [periodName(input.fiscalPeriod), input.companyCode] });
     await cds.run(
       cds.ql.INSERT.into('closeworkspace.Runs').entries({
         ID,
@@ -84,6 +116,7 @@ function createRun(input: StartInput, now: string): Promise<string> {
         })),
       ),
     );
+    await writeMessages(ID, input.messages ?? []);
     await writeTraceEvent({
       runId: ID,
       occurredAt: now,
@@ -144,14 +177,22 @@ async function modelPortOf(scripted: boolean, adapters: ModelAdapters | undefine
 }
 
 /**
+ * The model port as a run would get it (INT-01 plan task 8): reads SCRIPTED, then replay or the checked live adapter.
+ * Refuses with a RequestError that carries the text of the cause; nothing is written.
+ */
+export async function resolveModelPort(adapters?: ModelAdapters): Promise<ModelPort> {
+  const scripted = parseScripted(await inTransaction(() => readSetting('SCRIPTED')));
+  return modelPortOf(scripted, adapters);
+}
+
+/**
  * Starts a close run. Refused with 400 unless setting SCRIPTED is 'true' or 'false', and for 'false' unless the hub is
  * configured (F-10 Q4) and the readiness check, when there is one, passes (F-11 Q9); nothing is written then. Returns once run and plan are stored; `settled` resolves after steps
  * 1 and 2 have ended and never rejects.
  */
 export async function startRun(input: StartInput, options: StartOptions = {}): Promise<{ runId: string; settled: Promise<void> }> {
   const now = options.now ?? systemNow;
-  const scripted = parseScripted(await inTransaction(() => readSetting('SCRIPTED')));
-  const model = await modelPortOf(scripted, options.modelAdapters);
+  const model = options.model ?? (await resolveModelPort(options.modelAdapters));
   const runId = await createRun(input, now());
   const settled = new Promise<void>((resolve) => {
     setImmediate(() => {

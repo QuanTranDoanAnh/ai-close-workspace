@@ -1,0 +1,66 @@
+{
+  "note": "Stored example messages for the classification of a typed message (INT-01 Q4, T9). The replay adapter and the local mock model service give a message the intent of its nearest example; below the threshold it is OUT_OF_SCOPE. Examples carry no amount, account, document number, company code, period or date (R4). Token counts are invented and equal the mock's classification entry (D10).",
+  "threshold": 0.5,
+  "tokens": { "inputTokens": 210, "outputTokens": 8 },
+  "examples": [
+    { "intent": "START_CLOSE_RUN", "text": "Close October for company code and show me what is blocking" },
+    { "intent": "START_CLOSE_RUN", "text": "Close October for company code" },
+    { "intent": "START_CLOSE_RUN", "text": "Close October" },
+    { "intent": "START_CLOSE_RUN", "text": "Close the month" },
+    { "intent": "START_CLOSE_RUN", "text": "Close the period" },
+    { "intent": "START_CLOSE_RUN", "text": "Close the books" },
+    { "intent": "START_CLOSE_RUN", "text": "Close company code and show me what is blocking" },
+    { "intent": "START_CLOSE_RUN", "text": "Start the month-end close" },
+    { "intent": "START_CLOSE_RUN", "text": "Run the month-end close" },
+    { "intent": "START_CLOSE_RUN", "text": "Do the month-end close" },
+    { "intent": "START_CLOSE_RUN", "text": "Kick off the month-end close" },
+    { "intent": "START_CLOSE_RUN", "text": "Begin the period-end close" },
+    { "intent": "START_CLOSE_RUN", "text": "Start the close for the period" },
+    { "intent": "START_CLOSE_RUN", "text": "Open a close run" },
+    { "intent": "START_CLOSE_RUN", "text": "Run the October close" },
+    { "intent": "START_CLOSE_RUN", "text": "Start closing October" },
+    { "intent": "START_CLOSE_RUN", "text": "Close the month of October and list the blockers" },
+    { "intent": "START_CLOSE_RUN", "text": "Close September" },
+    { "intent": "START_CLOSE_RUN", "text": "Close November" },
+
+    { "intent": "ASK_BLOCKERS", "text": "What is blocking the close" },
+    { "intent": "ASK_BLOCKERS", "text": "Which tasks are still open" },
+    { "intent": "ASK_BLOCKERS", "text": "Why is the run waiting" },
+
+    { "intent": "EXPLAIN_PROPOSAL", "text": "Why was the accrual held" },
+    { "intent": "EXPLAIN_PROPOSAL", "text": "Explain this proposal" },
+    { "intent": "EXPLAIN_PROPOSAL", "text": "Why does the proposal need my decision" },
+
+    { "intent": "SHOW_EVIDENCE", "text": "Show me the evidence" },
+    { "intent": "SHOW_EVIDENCE", "text": "Show the goods receipt behind the accrual" },
+    { "intent": "SHOW_EVIDENCE", "text": "Which documents support the proposal" },
+
+    { "intent": "REQUEST_DECISION", "text": "Approve the accrual" },
+    { "intent": "REQUEST_DECISION", "text": "Approve the proposal" },
+    { "intent": "REQUEST_DECISION", "text": "Reject the accrual" },
+    { "intent": "REQUEST_DECISION", "text": "Post the held accrual" },
+
+    { "intent": "SUMMARISE", "text": "Summarise the run" },
+    { "intent": "SUMMARISE", "text": "Give me a summary of the close" },
+    { "intent": "SUMMARISE", "text": "What has been done so far" },
+
+    { "intent": "SCHEDULE_CHECK", "text": "Check again in an hour" },
+    { "intent": "SCHEDULE_CHECK", "text": "Remind me when the invoice arrives" },
+    { "intent": "SCHEDULE_CHECK", "text": "Watch the open receipts and tell me when they change" },
+
+    { "intent": "OUT_OF_SCOPE", "text": "What is the weather tomorrow" },
+    { "intent": "OUT_OF_SCOPE", "text": "Prepare the VAT return for company code" },
+    { "intent": "OUT_OF_SCOPE", "text": "File the tax declaration for company code" },
+    { "intent": "OUT_OF_SCOPE", "text": "Prepare the annual report" },
+    { "intent": "OUT_OF_SCOPE", "text": "Plan the budget for next year" },
+    { "intent": "OUT_OF_SCOPE", "text": "Create a sales forecast" },
+    { "intent": "OUT_OF_SCOPE", "text": "Calculate my income tax" },
+    { "intent": "OUT_OF_SCOPE", "text": "Set up payroll" },
+    { "intent": "OUT_OF_SCOPE", "text": "Create a purchase order" },
+    { "intent": "OUT_OF_SCOPE", "text": "Write me a poem" },
+    { "intent": "OUT_OF_SCOPE", "text": "Tell me a joke" },
+    { "intent": "OUT_OF_SCOPE", "text": "Book a flight" },
+    { "intent": "OUT_OF_SCOPE", "text": "Send an email to my manager" },
+    { "intent": "OUT_OF_SCOPE", "text": "Translate this sentence" }
+  ]
+}

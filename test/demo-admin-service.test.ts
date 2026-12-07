@@ -35,8 +35,21 @@ describe('DemoAdminService projections and seed (F-02)', () => {
     expect(entitySets(response.data)).toEqual(['MappingEntries', 'Settings']);
   });
 
-  it('seeds exactly the six setting codes, including the P&L account ranges (F-02 AC-10, F-04 AC-2)', () => {
-    expect([...settings.keys()].sort()).toEqual(['AUTO_POST_LIMIT', 'CUSTOMER_RULE', 'MODE', 'PNL_ACCOUNT_RANGES', 'SCENE', 'SCRIPTED']);
+  it('seeds exactly the eight setting codes, including the P&L account ranges and the two defaults (F-02 AC-10, F-04 AC-2, INT-01 Q1)', () => {
+    expect([...settings.keys()].sort()).toEqual([
+      'AUTO_POST_LIMIT',
+      'CUSTOMER_RULE',
+      'DEFAULT_COMPANY_CODE',
+      'DEFAULT_FISCAL_PERIOD',
+      'MODE',
+      'PNL_ACCOUNT_RANGES',
+      'SCENE',
+      'SCRIPTED',
+    ]);
+  });
+
+  it('seeds the default company code 1010 and the default period 10/2026 (INT-01 Q1)', () => {
+    expect([settings.get('DEFAULT_COMPANY_CODE'), settings.get('DEFAULT_FISCAL_PERIOD')]).toEqual(['1010', '10/2026']);
   });
 
   it('seeds the auto-post limit 25000.00 (F-02 AC-10, R1)', () => {

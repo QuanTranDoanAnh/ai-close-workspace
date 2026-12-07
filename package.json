@@ -146,6 +146,12 @@
               "roles": [
                 "Viewer"
               ]
+            },
+            "auditor": {
+              "password": "",
+              "roles": [
+                "Auditor"
+              ]
             }
           }
         }

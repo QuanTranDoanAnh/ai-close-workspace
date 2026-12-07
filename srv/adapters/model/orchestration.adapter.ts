@@ -11,6 +11,8 @@ import { OrchestrationClient, buildAzureContentSafetyFilter } from '@sap-ai-sdk/
 import type { ChatCompletionTool, ChatMessage, OrchestrationModuleConfig } from '@sap-ai-sdk/orchestration';
 import { z } from 'zod';
 import type {
+  ClassificationRequest,
+  MessageIntent,
   ModelCallFailure,
   ModelPort,
   ModelResponse,
@@ -38,6 +40,10 @@ const SELECTION_INSTRUCTION =
 const PHRASING_INSTRUCTION =
   'Write the requested text in one or two plain sentences. Write every value only as its placeholder in curly braces, ' +
   'for example {name}. Never write a number, amount, account, document number or date yourself.';
+const CLASSIFICATION_INSTRUCTION =
+  'Classify the message of the user into exactly one of the listed intents by calling classifyMessage once. ' +
+  'Choose OUT_OF_SCOPE for anything that is not about the month-end close. Do not answer the message itself.';
+const CLASSIFICATION_TOOL = 'classifyMessage';
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
@@ -86,6 +92,24 @@ function filtering(): OrchestrationModuleConfig['filtering'] {
 function functionTool(tool: ToolDescription): ChatCompletionTool {
   const { $schema: _schema, ...parameters } = tool.inputSchema;
   return { type: 'function', function: { name: tool.name, description: tool.description, parameters, strict: true } };
+}
+
+/** The classification tool: one strict parameter `intent`, an enum of the listed intents (INT-01 Q2). */
+function classificationTool(intents: MessageIntent[]): ChatCompletionTool {
+  return {
+    type: 'function',
+    function: {
+      name: CLASSIFICATION_TOOL,
+      description: 'Records the intent of the message.',
+      parameters: {
+        type: 'object',
+        properties: { intent: { type: 'string', enum: [...intents] } },
+        required: ['intent'],
+        additionalProperties: false,
+      },
+      strict: true,
+    },
+  };
 }
 
 /** The transcript as assistant tool calls and tool messages; tool call IDs are deterministic (`call_<entry>_<n>`). */
@@ -236,6 +260,28 @@ export class OrchestrationModelAdapter implements ModelPort {
       throw new LiveCallError('model.answerInvalid');
     }
     return { value: content, inputTokens, outputTokens };
+  }
+
+  /**
+   * One intent of the list through one strict function tool (INT-01 plan, live request shape; Q2, R4). Only the
+   * (masked) text and the intent list are sent (R8). Anything but exactly one classifyMessage call with an intent of
+   * the list is an invalid answer (AC-18).
+   */
+  async classify(request: ClassificationRequest): Promise<ModelResponse<MessageIntent>> {
+    const messages: ChatMessage[] = [
+      { role: 'system', content: CLASSIFICATION_INSTRUCTION },
+      { role: 'user', content: request.text },
+    ];
+    const { choice, inputTokens, outputTokens } = choiceOf(
+      await this.complete(messages, [classificationTool(request.intents)], request.signal),
+    );
+    const calls = toolCallsOf(choice);
+    const intentSchema = z.strictObject({ intent: z.enum(request.intents) });
+    const parsed = calls.length === 1 && calls[0]?.tool === CLASSIFICATION_TOOL ? intentSchema.safeParse(calls[0].input) : undefined;
+    if (parsed?.success !== true) {
+      throw new LiveCallError('model.answerInvalid');
+    }
+    return { value: parsed.data.intent, inputTokens, outputTokens };
   }
 
   /** One completion request; returns the raw answer body. No retry (Q5). */

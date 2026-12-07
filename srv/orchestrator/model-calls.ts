@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { checkPhrasing } from '../policy/number-check';
 import type { TextRef } from '../policy/permission-check';
 import type {
+  ClassificationRequest,
+  MessageIntent,
   ModelCallFailure,
   ModelCallKey,
   ModelPort,
@@ -34,6 +36,23 @@ const selectionSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('FINAL') }),
 ]);
+
+/** The message intents of architecture 5.2, offered to the model for a classification (INT-01). */
+export const MESSAGE_INTENTS: readonly MessageIntent[] = [
+  'START_CLOSE_RUN',
+  'ASK_BLOCKERS',
+  'EXPLAIN_PROPOSAL',
+  'SHOW_EVIDENCE',
+  'REQUEST_DECISION',
+  'SUMMARISE',
+  'SCHEDULE_CHECK',
+  'OUT_OF_SCOPE',
+];
+
+/** The key of the one classification call of a message (INT-01 plan, ClassificationRequest). */
+const CLASSIFICATION_KEY: ModelCallKey = { consumer: 'CONVERSATION', stepSeqNo: 1, callNo: 1 };
+
+const intentSchema = z.enum(MESSAGE_INTENTS as [MessageIntent, ...MessageIntent[]]);
 
 /** A failed model call with its plain-language text (shape of ModelCallFailure). */
 export class ModelCallError extends Error implements ModelCallFailure {
@@ -83,6 +102,11 @@ function promptHash(content: unknown): string {
 export function selectionPromptHash(content: Pick<ToolSelectionRequest, 'task' | 'tools' | 'transcript'>): string {
   const { task, tools, transcript } = content;
   return promptHash({ kind: 'selectTools', task, tools, transcript });
+}
+
+/** The prompt hash of a classification: the text and the intent list (INT-01). */
+export function classificationPromptHash(content: Pick<ClassificationRequest, 'text' | 'intents'>): string {
+  return promptHash({ kind: 'classify', text: content.text, intents: content.intents });
 }
 
 /** The prompt hash of a phrasing, as logged for the call (F-05 AC-13; F-10 AC-23). */
@@ -161,4 +185,26 @@ export async function callPhrasing(
     throw new ModelCallError({ key: 'model.numberCheckFailed', args: [] });
   }
   return checked.text;
+}
+
+/**
+ * Asks the model for the intent of a typed message (INT-01 plan task 8; Q2, R4): key CONVERSATION/1/1, the (masked)
+ * text and the eight intents, nothing else (R8). Cancelled after timeoutMs; an answer that is not one of the eight
+ * intents rejects with 'model.answerInvalid' (R7). Not counted here: the conversation handler counts the call with the
+ * run it starts, or without a run (Q6).
+ */
+export async function callClassification(
+  port: ModelPort,
+  text: string,
+  timeoutMs: number,
+): Promise<{ value: MessageIntent; inputTokens: number; outputTokens: number }> {
+  const intents = [...MESSAGE_INTENTS];
+  logCall(CLASSIFICATION_KEY, classificationPromptHash({ text, intents }));
+  const response = await withTimeout((signal) => port.classify({ key: { ...CLASSIFICATION_KEY }, text, intents, signal }), timeoutMs);
+  const parsed = intentSchema.safeParse(response.value);
+  if (!parsed.success) {
+    LOG.warn('classification answer rejected by validation');
+    throw new ModelCallError({ key: 'model.answerInvalid', args: [] });
+  }
+  return { value: parsed.data, inputTokens: response.inputTokens, outputTokens: response.outputTokens };
 }

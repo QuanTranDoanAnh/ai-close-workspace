@@ -2,9 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { StoredResponse } from '../../../srv/adapters/model/replay.adapter';
 import { ReplayModelAdapter } from '../../../srv/adapters/model/replay.adapter';
-import type { ModelCallKey, ToolSelectionRequest, TranscriptEntry } from '../../../srv/ports/model.port';
+import type { ClassificationRequest, ModelCallKey, ToolSelectionRequest, TranscriptEntry } from '../../../srv/ports/model.port';
+import { CLOSE_PHRASINGS, OUT_OF_SCOPE_PHRASINGS, STORYLINE_GOAL, TYPED_APPROVAL } from '../../fixtures/classification-phrasings';
+import { MESSAGE_EXAMPLES_FILE, readMessageExamples } from '../../helpers/conversation';
 import { ROOT } from '../../helpers/model';
-import { MATERIAL_DOCUMENTS } from '../../helpers/scripted-model';
+import { MATERIAL_DOCUMENTS, MESSAGE_INTENTS } from '../../helpers/scripted-model';
 
 const FILE = path.join(ROOT, 'srv', 'adapters', 'model', 'storyline-responses.json');
 
@@ -214,5 +216,101 @@ describe('ReplayModelAdapter (AD-07; decisions 3 and 4)', () => {
       (error: unknown) => error,
     );
     expect(failure).toMatchObject({ text: { key: 'model.replayMiss' } });
+  });
+});
+
+const CONVERSATION_KEY: ModelCallKey = { consumer: 'CONVERSATION', stepSeqNo: 1, callNo: 1 };
+
+function classification(text: string): ClassificationRequest {
+  return { key: CONVERSATION_KEY, text, intents: [...MESSAGE_INTENTS], signal: new AbortController().signal };
+}
+
+describe('shared example list of the classification (srv/adapters/model/message-examples.json; INT-01 Q4, D10)', () => {
+  it('holds a note, a threshold, stored token counts and the examples, nothing else (INT-01 AC-29, R4)', () => {
+    expect(Object.keys(JSON.parse(fs.readFileSync(MESSAGE_EXAMPLES_FILE, 'utf8')) as object).sort()).toEqual([
+      'examples',
+      'note',
+      'threshold',
+      'tokens',
+    ]);
+  });
+
+  it('holds a threshold above 0 and at most 1 (INT-01 Q4)', () => {
+    const { threshold } = readMessageExamples();
+    expect([threshold > 0, threshold <= 1]).toEqual([true, true]);
+  });
+
+  it('holds examples for all eight message intents (INT-01 Q4; architecture 5.2)', () => {
+    expect([...new Set(readMessageExamples().examples.map((example) => example.intent))].sort()).toEqual([...MESSAGE_INTENTS].sort());
+  });
+
+  it('gives every example exactly an intent of the list and a non-empty text (INT-01 AC-29, R4)', () => {
+    for (const example of readMessageExamples().examples) {
+      expect(Object.keys(example).sort()).toEqual(['intent', 'text']);
+      expect(MESSAGE_INTENTS).toContain(example.intent);
+      expect(example.text.trim()).not.toBe('');
+    }
+  });
+
+  it('stores fixed token counts above 0 for a scripted classification (INT-01 D10, R13)', () => {
+    const { tokens } = readMessageExamples();
+    expect([
+      Number.isInteger(tokens.inputTokens) && tokens.inputTokens > 0,
+      Number.isInteger(tokens.outputTokens) && tokens.outputTokens > 0,
+    ]).toEqual([true, true]);
+  });
+});
+
+describe('ReplayModelAdapter.classify (INT-01 Q4, T9, AD-07)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('classifies the storyline goal as START_CLOSE_RUN (INT-01 AC-4, AC-20, T9)', async () => {
+    expect((await new ReplayModelAdapter().classify(classification(STORYLINE_GOAL))).value).toBe('START_CLOSE_RUN');
+  });
+
+  it('classifies "What is the weather in Hanoi tomorrow?" as OUT_OF_SCOPE (INT-01 AC-12, T9)', async () => {
+    expect((await new ReplayModelAdapter().classify(classification('What is the weather in Hanoi tomorrow?'))).value).toBe('OUT_OF_SCOPE');
+  });
+
+  it('classifies the typed approval neither as a start nor as out of scope (INT-01 AC-13, R11)', async () => {
+    const { value } = await new ReplayModelAdapter().classify(classification(TYPED_APPROVAL));
+    expect(['START_CLOSE_RUN', 'OUT_OF_SCOPE']).not.toContain(value);
+  });
+
+  it('answers with an intent and the token counts only: no company code, period or other value (INT-01 AC-29, Q2, R4)', async () => {
+    const response = await new ReplayModelAdapter().classify(classification(STORYLINE_GOAL));
+    expect(Object.keys(response).sort()).toEqual(['inputTokens', 'outputTokens', 'value']);
+    expect(typeof response.value).toBe('string');
+  });
+
+  it('reports the stored token counts of the example list (INT-01 D10, R13)', async () => {
+    const response = await new ReplayModelAdapter().classify(classification(STORYLINE_GOAL));
+    expect({ inputTokens: response.inputTokens, outputTokens: response.outputTokens }).toEqual(readMessageExamples().tokens);
+  });
+
+  it('gives the same answer for the same text (INT-01 T9)', async () => {
+    const adapter = new ReplayModelAdapter();
+    const first = await adapter.classify(classification(STORYLINE_GOAL));
+    const second = await adapter.classify(classification(STORYLINE_GOAL));
+    expect(second).toEqual(first);
+  });
+
+  it('classifies without any network access (INT-01 AC-20, TEST-04, G7)', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch');
+    await new ReplayModelAdapter().classify(classification(STORYLINE_GOAL));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(CLOSE_PHRASINGS.map((phrasing) => phrasing.text))(
+    'classifies the close phrasing "%s" as START_CLOSE_RUN in scripted mode (INT-01 AC-27, T9)',
+    async (text) => {
+      expect((await new ReplayModelAdapter().classify(classification(text))).value).toBe('START_CLOSE_RUN');
+    },
+  );
+
+  it.each(OUT_OF_SCOPE_PHRASINGS)('classifies "%s" as OUT_OF_SCOPE in scripted mode (INT-01 AC-27, T9)', async (text) => {
+    expect((await new ReplayModelAdapter().classify(classification(text))).value).toBe('OUT_OF_SCOPE');
   });
 });

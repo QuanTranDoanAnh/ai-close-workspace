@@ -95,6 +95,8 @@ type SettingCode : String(30) enum {
   SCRIPTED;
   SCENE;
   PNL_ACCOUNT_RANGES;
+  DEFAULT_COMPANY_CODE;
+  DEFAULT_FISCAL_PERIOD;
 }
 
 type TraceAction : String(30) enum {
