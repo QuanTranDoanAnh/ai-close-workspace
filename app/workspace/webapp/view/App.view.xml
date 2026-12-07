@@ -6,7 +6,7 @@
   xmlns:f="sap.f"
   xmlns:core="sap.ui.core"
   xmlns="sap.m"
-  core:require="{ DateTimeType: 'sap/ui/model/type/DateTime' }"
+  core:require="{ DateTimeType: 'sap/ui/model/type/DateTime', DateTimeOffsetType: 'sap/ui/model/odata/type/DateTimeOffset' }"
 >
   <App id="frameApp">
     <l:ResponsiveSplitter id="frameResponsiveSplitter" defaultPane="workspaceSplitPane">
@@ -192,7 +192,7 @@
                   showIcon="false"
                   text="{text}"
                   info="{path: 'role', formatter: '.formatter.aiNoticeText'}"
-                  timestamp="{createdAt}"
+                  timestamp="{path: 'createdAt', type: 'DateTimeOffsetType', formatOptions: { style: 'medium' }}"
                 />
               </items>
             </List>
